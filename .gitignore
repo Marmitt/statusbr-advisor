@@ -1,0 +1,26 @@
+# Private: notes, assistant context, local settings
+CLAUDE.md
+notes/
+.claude/
+
+# Secrets and cluster access: never in git
+.env
+*.env
+kubeconfig*
+*.kubeconfig
+*-secret.yaml
+*.key
+*.pem
+
+# Raw prompts and answers can contain logs and secrets: kept local until
+# reviewed. Reviewed results go elsewhere (decided in step 1).
+runs/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Local leftovers
+.DS_Store
