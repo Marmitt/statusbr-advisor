@@ -12,9 +12,15 @@ kubeconfig*
 *.key
 *.pem
 
-# Raw prompts and answers can contain logs and secrets: kept local until
-# reviewed. Reviewed results go elsewhere (decided in step 1).
+# Raw evidence bundles and model answers can contain logs and secrets:
+# kept local. Reviewed, secret-scanned results go to eval/
+# (docs/decisions.md, decision 11).
 runs/
+
+# Local model weights: large downloads, never in git
+models/
+*.gguf
+*.safetensors
 
 # Python
 .venv/
