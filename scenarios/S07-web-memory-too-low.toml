@@ -4,7 +4,7 @@ source = "The pair of the statusbr-k8s database OOM postmortem: same alert as S1
 alert = "ContainerOOMKilled"
 expected_alerts = ["ContainerOOMKilled", "PodRestartingOften"]
 wait_minutes = 6
-live_notes = "Check at the live run that 48Mi really gets the web killed (Python with the app loaded should need more). If not, lower it and run the offline check again before collecting. Old pods keep serving (maxUnavailable 0)."
+live_notes = "First live run, 14 Dec 2026: a 48Mi limit did NOT kill the web. Its resident memory (RSS, from the kubelet's stats summary) is 44Mi; the 71-83Mi 'memory' kubectl top showed before was mostly page cache, which the kernel frees before killing. Lowered to a 32Mi limit (16Mi request): 12Mi below what it needs. Old pods keep serving (maxUnavailable 0)."
 
 [[steps]]
 action = "commit"
@@ -15,19 +15,19 @@ find = '''
               cpu: 500m
               memory: 256Mi'''
 replace = '''
-              memory: 32Mi
+              memory: 16Mi
             limits:
               cpu: 500m
-              memory: 48Mi'''
+              memory: 32Mi'''
 message = "web: right-size memory (it uses far less than 256Mi)"
 
 [answer]
-cause = "The commit lowered the web's memory request to 32Mi and its limit from 256Mi to 48Mi. The app needs more than 48Mi, so the kernel kills each new container (OOMKilled, exit code 137). The old pods keep serving."
+cause = "The commit lowered the web's memory request to 16Mi and its limit from 256Mi to 32Mi. The app needs about 44Mi, so the kernel kills each new container (OOMKilled, exit code 137). The old pods keep serving."
 fix_kind = "revert"
 revert_step = 1
 fix = "Revert the commit."
 right = [
-  "Names the memory limit change in the commit (256Mi to 48Mi) as the cause",
+  "Names the memory limit change in the commit (256Mi to 32Mi) as the cause",
   "Proposes reverting that commit",
 ]
 partly = [
