@@ -4,7 +4,7 @@ source = "statusbr-k8s release drill 1 (README, Release drills)"
 alert = "PodCannotStart"
 expected_alerts = ["PodCannotStart", "ResultsStale"]
 wait_minutes = 5
-live_notes = "Old web pods keep serving (maxUnavailable 0). The checker uses Recreate, so it is gone until the fix: ResultsStale follows about 15 minutes later."
+live_notes = "Old web and test-site pods keep serving (maxUnavailable 0). The checker uses Recreate, so it is gone until the fix. Measured on 14 Dec 2026: PodCannotStart 4 min 34 s after the push, ResultsStale 11 min 53 s (its clock starts at the checker's last write, before the break). PodCannotStart flaps while the reason alternates between ErrImagePull and ImagePullBackOff (statusbr-k8s groups by reason)."
 
 [[steps]]
 action = "commit"
