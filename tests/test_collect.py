@@ -577,3 +577,32 @@ def test_two_firings_of_one_alert_are_two_episodes_not_one():
     ) in history
     # Events and logs are anchored to the latest firing, not the first.
     assert bundle["evidence_since"] == "2026-12-14T16:46:27Z"
+
+
+def test_a_full_events_section_drops_the_oldest_not_the_newest():
+    # S16, live: 51 recent events, oldest first, cut to size from the end:
+    # CoreDNS's "scaled up from 0 to 1", the newest and the key's evidence,
+    # was the part cut away, while an earlier incident's warnings stayed.
+    def event(when, kind, reason, name, message):
+        return {"type": kind, "reason": reason, "message": message,
+                "lastTimestamp": when, "count": 1,
+                "involvedObject": {"kind": "Pod", "name": name}}  # fmt: skip
+
+    old = [
+        event(f"2026-12-14T17:15:{i:02d}Z", "Warning", "NodeNotReady",
+              f"pod-{i}", "Node is not ready " + "x" * 150)
+        for i in range(30)
+    ]  # fmt: skip
+    up = "Scaled up replica set coredns-967bdb7cf from 0 to 1"
+    newest = event("2026-12-14T17:41:00Z", "Normal", "ScalingReplicaSet",
+                   "coredns", up)  # fmt: skip
+    alert = {"labels": {"alertname": "ClusterDNSDown"},
+             "startsAt": "2026-12-14T17:39:38Z"}  # fmt: skip
+    bundle = run("ClusterDNSDown", kube=FakeKube(events=[*old, newest]),
+                 web=FakeWeb(alerts=[alert]))  # fmt: skip
+    events = next(
+        s for s in bundle["sections"] if s["title"] == "Events in kube-system"
+    )
+    assert up in events["text"]
+    assert "oldest dropped to fit" in events["text"]
+    assert not events["cut"]

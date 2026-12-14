@@ -357,7 +357,9 @@ class Collector:
             f"Events in {namespace}",
             f"kubectl -n {namespace} get events (newest 30)",
             cap,
-            lambda: describe.events(self.items("events", namespace), since=self.since),
+            lambda: describe.events(
+                self.items("events", namespace), since=self.since, budget=cap
+            ),
         )
 
     def workloads_section(self, namespace: str, cap=1500) -> None:

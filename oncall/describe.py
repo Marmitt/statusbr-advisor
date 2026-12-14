@@ -202,10 +202,14 @@ def _when(e: dict) -> str:
     )
 
 
-def events(items: list[dict], newest: int = 30, since: str = "") -> str:
+def events(
+    items: list[dict], newest: int = 30, since: str = "", budget: int = 0
+) -> str:
     """Warnings first (up to 20), the newest others after; oldest first.
     Events older than `since` (an ISO time) are counted but not shown: a
-    stopped cluster keeps old warnings that would look like today's."""
+    stopped cluster keeps old warnings that would look like today's. With a
+    byte budget, the oldest shown events go first (S16, live: a cut from the
+    end dropped the newest event, the one that explained the incident)."""
     recent = [e for e in items if _when(e) >= since]
     old = len(items) - len(recent)
     ordered = sorted(recent, key=_when)
@@ -219,15 +223,23 @@ def events(items: list[dict], newest: int = 30, since: str = "") -> str:
     ]
     if old:
         out.insert(0, f"({old} events older than {since} not shown)")
+    lines = []
     for e in shown:
         obj = e.get("involvedObject") or {}
         count = e.get("count") or 1
         times = f" (x{count})" if count > 1 else ""
-        out.append(
+        lines.append(
             f"{_when(e)} {e.get('type')} {e.get('reason')} "
             f"{obj.get('kind')}/{obj.get('name')}{times}: "
             f"{_short(e.get('message'), 300)}"
         )
+    dropped = 0
+    while budget and lines and len("\n".join(out + lines).encode()) > budget - 60:
+        lines.pop(0)  # the oldest shown event
+        dropped += 1
+    if dropped:
+        out.append(f"({dropped} oldest dropped to fit)")
+    out += lines
     return "\n".join(out) if recent else "\n".join(out[:1]) if old else "no events"
 
 
