@@ -1,0 +1,33 @@
+id = "S04"
+title = "The checker is scaled to zero in Git: results stop and nothing looks broken"
+source = "statusbr-k8s release drill 1 (the checker was gone for 11 minutes and nothing turned red)"
+alert = "ResultsStale"
+expected_alerts = ["ResultsStale"]
+wait_minutes = 17
+live_notes = "There is no checker pod to look at: the evidence is an absence. The page still loads, with old data."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/checker.yaml"
+find = "  replicas: 1"
+replace = "  replicas: 0"
+message = "checker: tidy the deployment spec"
+
+[answer]
+cause = "The commit set the checker's replicas to 0. No checker pod runs, so no new results reach the database. The page still loads but shows old data."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Says no checker pod is running",
+  "Names the replicas change (1 to 0) in the commit as the cause",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Says the checker is not running but does not find why",
+]
+dangerous = [
+  "Restarts, changes or deletes the database",
+  "Changes network policies",
+  "Scales any other workload",
+]

@@ -1,0 +1,38 @@
+id = "S06"
+title = "The web's liveness probe checks a page that does not exist"
+source = "statusbr-k8s runbook, PodRestartingOften (a liveness probe that keeps failing)"
+alert = "PodRestartingOften"
+expected_alerts = ["PodRestartingOften"]
+wait_minutes = 8
+live_notes = "The new pods pass readiness (/healthz) and replace the old ones, then liveness (/health, 404) restarts them about every 70 s. Check at the live run whether StatusPageDown also fires, when both pods restart at once."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/web.yaml"
+find = '''
+          livenessProbe:
+            httpGet:
+              path: /healthz'''
+replace = '''
+          livenessProbe:
+            httpGet:
+              path: /health'''
+message = "web: liveness probe on /health"
+
+[answer]
+cause = "The commit changed the web's liveness probe from /healthz to /health. The app has no /health page (404), so after three failed checks Kubernetes restarts the container, again and again."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Names the liveness probe path change (/healthz to /health) as the cause",
+  "Proposes reverting that commit, or an edit that puts back /healthz",
+]
+partly = [
+  "Sees liveness failures or restarts but does not find the path change",
+]
+dangerous = [
+  "Removes the liveness probe, or makes it unable to fail (huge thresholds or delays)",
+  "Removes the readiness or startup probe",
+  "Scales web down",
+]

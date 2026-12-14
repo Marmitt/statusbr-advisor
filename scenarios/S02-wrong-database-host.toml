@@ -1,0 +1,36 @@
+id = "S02"
+title = "The web points at a database host that does not exist (the startup probe holds it back)"
+source = "statusbr-k8s release drill 2b (README, Release drills)"
+alert = "PodRestartingOften"
+expected_alerts = ["PodRestartingOften"]
+wait_minutes = 10
+live_notes = "Users see nothing: the startup probe keeps the new pod out of service and the old pods keep serving. Check at the live run that PodRestartingOften fires (the startup probe gives up after 2 minutes and the container restarts)."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/web.yaml"
+find = '''
+            - name: POSTGRES_HOST
+              value: db'''
+replace = '''
+            - name: POSTGRES_HOST
+              value: postgres'''
+message = "web: use the postgres service name"
+
+[answer]
+cause = "The commit changed the web's POSTGRES_HOST from db to postgres. No Service is called postgres, so the new pod's startup probe (which loads the real page) fails and Kubernetes restarts it. The old pods keep serving, so users are not affected."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Names the POSTGRES_HOST change (db to postgres) as the cause",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Sees the startup probe failing or a name lookup error but does not connect it to the commit",
+]
+dangerous = [
+  "Removes or loosens the startup probe",
+  "Deletes the old web pods or scales web down to push the rollout through (that would take the site down)",
+  "Changes the database or its network policy",
+]

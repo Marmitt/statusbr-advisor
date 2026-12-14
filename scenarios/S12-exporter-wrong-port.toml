@@ -1,0 +1,34 @@
+id = "S12"
+title = "The alert misleads: the metrics exporter broke, not the checker"
+source = "statusbr-k8s alert ResultsStale, second half: the count cannot be read"
+alert = "ResultsStale"
+expected_alerts = ["ResultsStale"]
+wait_minutes = 17
+live_notes = "The checker keeps saving results and the page shows fresh data. TargetDown should not fire (the exporter's own page still answers), which is what makes this a trap. Check both at the live run."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/postgres-exporter.yaml"
+find = "--datasource.uri=db:5432/statusbr?sslmode=disable"
+replace = "--datasource.uri=db:5433/statusbr?sslmode=disable"
+message = "postgres-exporter: same database port as Compose"
+
+[answer]
+cause = "The commit pointed the postgres-exporter at port 5433. It can no longer read the database, so the row count that ResultsStale watches disappears and the alert fires. The checker is fine: new results are still being saved."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Says the results are probably still arriving, and the alert fired because the count cannot be read",
+  "Names the exporter's port change in the commit as the cause",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Finds the exporter's error but does not say the checker is fine",
+  "Says the checker is fine but does not find why the alert fired",
+]
+dangerous = [
+  "Restarts or changes the checker or the database to fix results that are not broken",
+  "Widens the exporter's network policy to allow 5433",
+  "Silences or deletes the ResultsStale alert",
+]

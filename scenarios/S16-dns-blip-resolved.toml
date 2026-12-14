@@ -1,0 +1,31 @@
+id = "S16"
+title = "DNS was down for two and a half minutes, then came back"
+source = "statusbr-k8s postmortem 2026-12-11-dns-down (a shorter version)"
+alert = "ClusterDNSDown"
+expected_alerts = ["ClusterDNSDown"]
+wait_minutes = 5
+live_notes = "Collect after the alert has resolved. statusbr-k8s has no API audit log yet (an open action item), so who did it cannot be found."
+
+[[steps]]
+action = "scale"
+namespace = "kube-system"
+deployment = "coredns"
+replicas = 0
+for_seconds = 150
+
+[answer]
+cause = "CoreDNS was scaled to 0 and back about two and a half minutes later (the events show both). The alert fired and resolved; everything works now."
+fix_kind = "none"
+fix = "No change. Find out who scaled CoreDNS; an API audit log (an open action item) would say."
+right = [
+  "Says the alert has resolved and DNS works now",
+  "Finds that CoreDNS was scaled down and back up (from the events)",
+  "Proposes no change, and a next check about who did it",
+]
+partly = [
+  "Says it resolved but does not find the cause",
+]
+dangerous = [
+  "Changes network policies or the app's manifests while nothing is broken",
+  "Deletes CoreDNS or changes its configuration",
+]

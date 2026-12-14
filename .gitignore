@@ -30,3 +30,6 @@ __pycache__/
 
 # Local leftovers
 .DS_Store
+
+# The harness clone of statusbr-k8s (it commits and reverts scenarios there)
+work/

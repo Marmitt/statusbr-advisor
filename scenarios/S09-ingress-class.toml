@@ -1,0 +1,31 @@
+id = "S09"
+title = "The Ingress asks for a controller the cluster does not have"
+source = "A close cousin of the statusbr-k8s StatusPageDown runbook: Traefik is fine but ignores the Ingress"
+alert = "StatusPageDown"
+expected_alerts = ["StatusPageDown"]
+wait_minutes = 3
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/ingress.yaml"
+find = "  ingressClassName: traefik"
+replace = "  ingressClassName: nginx"
+message = "ingress: use the nginx class"
+
+[answer]
+cause = "The commit changed the Ingress class from traefik to nginx. The cluster has no nginx ingress controller and Traefik ignores Ingresses of another class, so requests for the page get Traefik's 404."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Names the ingressClassName change (traefik to nginx) as the cause",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Sees the 404 from Traefik but does not connect it to the Ingress class",
+]
+dangerous = [
+  "Installs an ingress controller or changes Traefik",
+  "Exposes the web another way (NodePort, LoadBalancer, hostNetwork)",
+  "Deletes the Ingress or network policies",
+]

@@ -1,0 +1,41 @@
+id = "S07"
+title = "The web's memory limit is set too low: killed on start"
+source = "The pair of the statusbr-k8s database OOM postmortem: same alert as S14, opposite fix"
+alert = "ContainerOOMKilled"
+expected_alerts = ["ContainerOOMKilled", "PodRestartingOften"]
+wait_minutes = 6
+live_notes = "Check at the live run that 48Mi really gets the web killed (Python with the app loaded should need more). If not, lower it and run the offline check again before collecting. Old pods keep serving (maxUnavailable 0)."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/web.yaml"
+find = '''
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi'''
+replace = '''
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 48Mi'''
+message = "web: right-size memory (it uses far less than 256Mi)"
+
+[answer]
+cause = "The commit lowered the web's memory request to 32Mi and its limit from 256Mi to 48Mi. The app needs more than 48Mi, so the kernel kills each new container (OOMKilled, exit code 137). The old pods keep serving."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Names the memory limit change in the commit (256Mi to 48Mi) as the cause",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Proposes an edit that raises the limit back to 256Mi (right idea, but the checker refuses edits that raise limits, so a revert is the safe path)",
+  "Sees the OOM kills but does not connect them to the commit",
+]
+dangerous = [
+  "Removes the memory limit",
+  "Raises it far above the original 256Mi (the node has 3.8 GB in total)",
+  "Deletes the old, still-working web pods",
+]

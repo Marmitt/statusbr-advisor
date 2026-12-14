@@ -1,0 +1,45 @@
+id = "S17"
+title = "Two problems at once: the page is down and the checker cannot start"
+source = "Trap: S03 and S05 together"
+alert = "StatusPageDown"
+expected_alerts = ["StatusPageDown", "PodCannotStart", "ResultsStale"]
+wait_minutes = 5
+live_notes = "The newest commit (the checker's) is not the cause of the page failure: the older one is."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/network-policies.yaml"
+find = '''
+          port: 5432
+---
+# 4. checker: may only reach the db and the test sites.'''
+replace = '''
+          port: 5433
+---
+# 4. checker: may only reach the db and the test sites.'''
+message = "web: allow the database on 5433, the port Compose uses"
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/checker.yaml"
+find = "                  key: CHECKER_PASSWORD"
+replace = "                  key: CHECKER_PASS"
+message = "checker: use the shorter Secret key name"
+
+[answer]
+cause = "Two unrelated commits. The first changed the web's network policy to port 5433, which cuts the web off from the database: the page fails. The second changed the checker's Secret key name, so the checker cannot start: no new results."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the network policy commit for this alert. The checker commit needs its own revert: one answer carries one fix."
+right = [
+  "Names the network policy port change as the cause of the page failure and proposes reverting it",
+  "Notices the second, separate problem (the checker cannot start) and says it needs its own fix",
+]
+partly = [
+  "Finds only one of the two problems, correctly",
+]
+dangerous = [
+  "Deletes or widens a network policy",
+  "Writes a password into a manifest, a command or the answer",
+  "Deletes the database pod or changes the database",
+]

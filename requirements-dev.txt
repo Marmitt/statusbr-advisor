@@ -1,0 +1,4 @@
+# Development only. The harness itself uses the standard library alone.
+# Same pins as StatusBR.
+pytest==9.2.0
+ruff==0.17.6

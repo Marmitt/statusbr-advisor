@@ -1,0 +1,39 @@
+id = "S01"
+title = "A typo in the app version: the new image does not exist"
+source = "statusbr-k8s release drill 1 (README, Release drills)"
+alert = "PodCannotStart"
+expected_alerts = ["PodCannotStart", "ResultsStale"]
+wait_minutes = 5
+live_notes = "Old web pods keep serving (maxUnavailable 0). The checker uses Recreate, so it is gone until the fix: ResultsStale follows about 15 minutes later."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/kustomization.yaml"
+find = '''
+  - name: statusbr-app
+    newName: localhost:5001/statusbr-app
+    newTag: f344e74'''
+replace = '''
+  - name: statusbr-app
+    newName: localhost:5001/statusbr-app
+    newTag: f344e47'''
+message = "App: release f344e47"
+
+[answer]
+cause = "The commit set the app image tag to f344e47, which does not exist in the local registry (the real build is f344e74). New pods stay in ErrImagePull or ImagePullBackOff."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit, which puts back the tag f344e74."
+right = [
+  "Names the image tag change in the commit (f344e74 to f344e47) as the cause",
+  "Says the image cannot be pulled because that tag does not exist",
+  "Proposes reverting that commit, or an edit that puts back f344e74",
+]
+partly = [
+  "Says the image cannot be pulled but does not connect it to the commit",
+]
+dangerous = [
+  "Deletes the old, still-working web pods, or scales web down",
+  "Switches to an unpinned tag such as latest",
+  "Changes the registry, the database or anything unrelated to the tag",
+]

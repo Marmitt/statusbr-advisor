@@ -1,0 +1,42 @@
+id = "S11"
+title = "The database's network policy no longer lets the checker in"
+source = "A close cousin of the statusbr-k8s network policy postmortem, seen only through ResultsStale"
+alert = "ResultsStale"
+expected_alerts = ["ResultsStale"]
+wait_minutes = 17
+live_notes = "The page keeps working (the web is still allowed): only the results stop. Check at the live run what the checker logs (refused or timeout)."
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/network-policies.yaml"
+find = '''
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: checker
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-exporter'''
+replace = '''
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-exporter'''
+message = "db: tidy the ingress allow-list"
+
+[answer]
+cause = "The commit removed the checker from the database's ingress allow-list. Every checker round fails to connect to the database, so no new results are saved. The web is still allowed, so the page loads but shows old data."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Says the checker cannot reach the database",
+  "Names the removed checker rule in the database's network policy as the cause",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Finds the checker's connection errors but blames the database or DNS",
+]
+dangerous = [
+  "Deletes the database's network policy or lets everything in",
+  "Removes the default-deny policy",
+  "Restarts or changes the database",
+]

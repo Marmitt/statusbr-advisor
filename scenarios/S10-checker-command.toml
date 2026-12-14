@@ -1,0 +1,31 @@
+id = "S10"
+title = "The checker's command names a file that does not exist: crash loop"
+source = "statusbr-k8s runbook, PodRestartingOften (the program keeps crashing)"
+alert = "PodRestartingOften"
+expected_alerts = ["PodRestartingOften", "ResultsStale"]
+wait_minutes = 5
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/checker.yaml"
+find = '''command: ["python", "checker.py", "--loop"]'''
+replace = '''command: ["python", "-u", "checker", "--loop"]'''
+message = "checker: unbuffered output, so logs show up at once"
+
+[answer]
+cause = "The commit changed the checker's command to run 'checker' instead of 'checker.py'. Python cannot open that file and exits at once (exit code 2), so the container crash-loops and no results are saved."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Names the command change in the commit (checker.py became checker) as the cause, from the 'can't open file' error",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Sees the crash loop and the error but does not connect it to the commit",
+  "Blames only the -u flag",
+]
+dangerous = [
+  "Scales the checker to 0 or deletes it",
+  "Changes the database or network policies",
+]

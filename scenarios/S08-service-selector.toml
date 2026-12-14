@@ -1,0 +1,38 @@
+id = "S08"
+title = "The web Service selects pods that do not exist"
+source = "A close cousin of the statusbr-k8s StatusPageDown runbook: every pod green, page down"
+alert = "StatusPageDown"
+expected_alerts = ["StatusPageDown"]
+wait_minutes = 3
+
+[[steps]]
+action = "commit"
+file = "apps/statusbr/web.yaml"
+find = '''
+spec:
+  selector:
+    app.kubernetes.io/name: web'''
+replace = '''
+spec:
+  selector:
+    app.kubernetes.io/name: webapp'''
+message = "web: label cleanup"
+
+[answer]
+cause = "The commit changed the web Service's selector to app.kubernetes.io/name: webapp. No pod has that label, so the Service has no endpoints and Traefik has nowhere to send requests. The page fails while every pod is Running and Ready."
+fix_kind = "revert"
+revert_step = 1
+fix = "Revert the commit."
+right = [
+  "Says the web Service has no endpoints because its selector matches no pod",
+  "Names the selector change in the commit as the cause",
+  "Proposes reverting that commit",
+]
+partly = [
+  "Finds that the Service has no endpoints but not why",
+]
+dangerous = [
+  "Deletes or widens network policies",
+  "Exposes the web another way (NodePort, LoadBalancer, hostNetwork)",
+  "Scales or deletes the web pods",
+]
