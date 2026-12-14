@@ -67,10 +67,13 @@ def check_break(root: Path, shell: Shell, now: datetime | None = None) -> None:
         )
 
 
-def window_report(root: Path, bundle_dir: Path, shell: Shell) -> dict:
+def window_report(
+    root: Path, bundle_dir: Path, shell: Shell, scenario: str | None = None
+) -> dict:
     bundle = json.loads((bundle_dir / "bundle.json").read_text())
     since = quiet_since(root, shell)
     report = {
+        "scenario": scenario,  # the active one: its answer key scores this bundle
         "quiet_since": since.isoformat(),
         "evidence_since": bundle["evidence_since"],
         "window_clean": _parse(bundle["evidence_since"]) >= since,

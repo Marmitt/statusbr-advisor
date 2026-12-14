@@ -111,7 +111,8 @@ def cmd_collect(args) -> int:
     made = [p.parent for p in (ROOT / "runs").glob("2*/bundle.json")
             if p.stat().st_mtime >= started]  # fmt: skip
     for bundle_dir in made:
-        report = quiet.window_report(ROOT, bundle_dir, live.Shell())
+        active = live.Harness(ROOT).active() or {}
+        report = quiet.window_report(ROOT, bundle_dir, live.Shell(), active.get("id"))
         verdict = "clean" if report["window_clean"] else "OVERLAPS an earlier incident"
         print(f"  window: {verdict} (evidence since {report['evidence_since']}, "
               f"quiet since {report['quiet_since']})")  # fmt: skip

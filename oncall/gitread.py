@@ -65,7 +65,7 @@ class Git:
         )  # fmt: skip
 
     def file_at_head(self, path: str) -> str:
-        return self._git("show", f"HEAD:{_plain(path)}")
+        return self._git("show", *NO_PROGRAMS, f"HEAD:{_plain(path)}")
 
 
 def _hash(revision: str) -> str:

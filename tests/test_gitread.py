@@ -69,6 +69,7 @@ def test_the_repositorys_settings_cannot_run_a_program(repo, tmp_path):
     g = Git(repo)
     assert "+replicas: 3" in g.show(g.head())
     g.recent()
+    assert g.file_at_head("web.yaml") == "replicas: 3\n"  # the bytes, not a filter's
     assert not textconv.exists()
     assert not external.exists()
 

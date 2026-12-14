@@ -71,8 +71,10 @@ def test_every_bundle_window_is_checked(tmp_path, since_minutes, clean):
     bundle_dir.mkdir(parents=True)
     since = f"{ago(since_minutes):%Y-%m-%dT%H:%M:%SZ}"
     (bundle_dir / "bundle.json").write_text(json.dumps({"evidence_since": since}))
-    report = quiet.window_report(tmp_path, bundle_dir, NodesShell(("True", 300)))
+    shell = NodesShell(("True", 300))
+    report = quiet.window_report(tmp_path, bundle_dir, shell, "S05")
     assert report["window_clean"] is clean
+    assert report["scenario"] == "S05"
     saved = json.loads((bundle_dir / "harness.json").read_text())
     assert saved["window_clean"] is clean
 
