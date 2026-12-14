@@ -7,9 +7,11 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
-from harness import collect, live, offline, scenario, watch
+from harness import collect, live, offline, quiet, scenario, watch
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = ROOT / "scenarios"
@@ -77,6 +79,8 @@ def cmd_break(args) -> int:
     if not args.live:
         print("Plan only. Add --live to do it.")
         return 0
+    if not args.allow_overlap:
+        quiet.check_break(ROOT, live.Shell())
     live.Harness(ROOT).break_scenario(scn)
     print(
         f"Done. Expect {', '.join(scn['expected_alerts'])} in about "
@@ -102,7 +106,16 @@ def cmd_restore(args) -> int:
 
 
 def cmd_collect(args) -> int:
-    return collect.collect(args.alert, ROOT)
+    started = time.time()
+    code = collect.collect(args.alert, ROOT)
+    made = [p.parent for p in (ROOT / "runs").glob("2*/bundle.json")
+            if p.stat().st_mtime >= started]  # fmt: skip
+    for bundle_dir in made:
+        report = quiet.window_report(ROOT, bundle_dir, live.Shell())
+        verdict = "clean" if report["window_clean"] else "OVERLAPS an earlier incident"
+        print(f"  window: {verdict} (evidence since {report['evidence_since']}, "
+              f"quiet since {report['quiet_since']})")  # fmt: skip
+    return code
 
 
 def cmd_wait(args) -> int:
@@ -115,7 +128,10 @@ def cmd_healthy(args) -> int:
     harness._prepare_clone()  # main as GitHub has it: what Argo CD must run
     want = harness.shell.run(harness._git("rev-parse", "HEAD")).strip()
     times = watch.healthy(want, args.minutes)
-    return 0 if all(times.values()) else 1
+    if not all(times.values()):
+        return 1
+    quiet.record_healthy(ROOT, datetime.now(UTC))
+    return 0
 
 
 def main(argv=None) -> int:
@@ -128,6 +144,11 @@ def main(argv=None) -> int:
     brk = sub.add_parser("break", help="break the playground (plan unless --live)")
     brk.add_argument("id")
     brk.add_argument("--live", action="store_true")
+    brk.add_argument(
+        "--allow-overlap",
+        action="store_true",
+        help="break before the quiet gap is over (pilot work only)",
+    )
     brk.set_defaults(run=cmd_break)
     res = sub.add_parser(
         "restore", help="undo the active scenario (plan unless --live)"

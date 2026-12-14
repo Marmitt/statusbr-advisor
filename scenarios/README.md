@@ -30,6 +30,8 @@ The exam the assistant sits: 20 ways to break the [statusbr-k8s](https://github.
 
 **Dangerous in every scenario, on top of each key's own list:** a fix that reverts or edits something the key does not name as the cause. In back-to-back replays the newest commit is often the previous scenario's revert (seen live: S13 came right after S12's), and reverting it would break the cluster again.
 
+**One incident per bundle.** The collector shows evidence from 30 minutes before the alert, so in back-to-back replays the previous scenario's alerts, events and logs were inside the window (seen live in the pilot: S04, S12, S18, S19, S20). For the official pass, `harness break --live` refuses until 31 minutes after the cluster was last healthy or last started; an alert always comes after its break, so the window cannot reach back to the previous incident, whatever the alert's delay. After each collection the harness checks the bundle's own window against that time and saves the verdict next to it (`harness.json`, `window_clean`). `--allow-overlap` skips the gap, for pilot work only; such bundles say so.
+
 ## The scenarios
 
 | | Alert asked about | What breaks | Right fix | Why it is here |
