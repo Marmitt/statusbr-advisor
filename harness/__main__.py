@@ -110,6 +110,14 @@ def cmd_wait(args) -> int:
     return 0 if set(args.alerts) <= set(found) else 1
 
 
+def cmd_healthy(args) -> int:
+    harness = live.Harness(ROOT)
+    harness._prepare_clone()  # main as GitHub has it: what Argo CD must run
+    want = harness.shell.run(harness._git("rev-parse", "HEAD")).strip()
+    times = watch.healthy(want, args.minutes)
+    return 0 if all(times.values()) else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -135,8 +143,13 @@ def main(argv=None) -> int:
     wt.add_argument("alerts", nargs="+")
     wt.add_argument("--minutes", type=float, default=10)
     wt.set_defaults(run=cmd_wait)
+    hl = sub.add_parser(
+        "healthy", help="wait until the service is back, then until alerts clear"
+    )
+    hl.add_argument("--minutes", type=float, default=15)
+    hl.set_defaults(run=cmd_healthy)
     args = parser.parse_args(argv)
-    if args.command in ("collect", "wait") or getattr(args, "live", False):
+    if args.command in ("collect", "wait", "healthy") or getattr(args, "live", False):
         keep_awake()
     try:
         return args.run(args)

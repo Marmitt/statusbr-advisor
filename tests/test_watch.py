@@ -61,3 +61,62 @@ def test_the_side_port_never_clashes_with_the_collector():
 
     assert watch.SIDE_PORT not in collect.PORTS
     assert "--address" in watch.FORWARD and "127.0.0.1" in watch.FORWARD
+
+
+def app(revision="abc", sync="Synced", health="Healthy"):
+    return {"status": {"sync": {"revision": revision, "status": sync},
+                       "health": {"status": health}}}  # fmt: skip
+
+
+def pods(*states):
+    return {"items": [
+        {"metadata": {"name": f"p{i}"},
+         "status": {"phase": phase, "containerStatuses": [{"ready": ready}]}}
+        for i, (phase, ready) in enumerate(states)
+    ]}  # fmt: skip
+
+
+def test_the_service_is_back_only_when_everything_is():
+    good = pods(("Running", True), ("Running", True))
+    assert watch.service_ok(app(), "abc", good, 200)
+    assert not watch.service_ok(app(revision="old"), "abc", good, 200)
+    assert not watch.service_ok(app(sync="OutOfSync"), "abc", good, 200)
+    assert not watch.service_ok(app(health="Progressing"), "abc", good, 200)
+    assert not watch.service_ok(app(), "abc", pods(("Running", False)), 200)
+    assert not watch.service_ok(app(), "abc", pods(("Pending", True)), 200)
+    assert not watch.service_ok(app(), "abc", good, 500)
+
+
+def test_healthy_reports_service_then_alerts_and_closes_the_forward():
+    forward = Forward()
+    alerts = iter([[alert("A")], OSError("blip"), []])
+
+    def fetch():
+        value = next(alerts)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    times = watch.healthy(
+        "abc", 5, popen=lambda *a, **k: forward,
+        kube_json=lambda *a: app() if "application" in a else pods(("Running", True)),
+        page_status=lambda: 200, fetch=fetch, sleep=lambda s: None,
+    )  # fmt: skip
+    assert times["service"] and times["alerts_clear"]
+    assert forward.stopped
+
+
+def test_an_unreachable_alertmanager_is_not_clear():
+    forward = Forward()
+    ticks = iter(range(0, 10_000, 10))  # several polls before the 60 s deadline
+
+    def down():
+        raise OSError("refused")
+
+    times = watch.healthy(
+        "abc", 1, popen=lambda *a, **k: forward,
+        kube_json=lambda *a: app() if "application" in a else pods(("Running", True)),
+        page_status=lambda: 200, fetch=down, clock=lambda: next(ticks),
+        sleep=lambda s: None,
+    )  # fmt: skip
+    assert times["service"] and times["alerts_clear"] is None
