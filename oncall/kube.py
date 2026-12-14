@@ -161,6 +161,7 @@ class Kube:
         args = [
             "logs", _checked(NAME, pod), "-c", _checked(NAME, container),
             "-n", namespace, f"--tail={int(tail)}", f"--limit-bytes={LOG_BYTES}",
+            "--timestamps",  # the runtime's time: uvicorn's lines carry none
         ]  # fmt: skip
         if previous:
             args.append("--previous")

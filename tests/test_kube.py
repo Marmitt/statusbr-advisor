@@ -137,6 +137,7 @@ def test_every_call_names_the_reader_file_context_and_a_timeout(reader_file, tmp
         assert argv[6] in {"get", "logs"}
     assert "--previous" in run.calls[-1]
     assert any(a.startswith("--limit-bytes=") for a in run.calls[-1])
+    assert "--timestamps" in run.calls[-1]
 
 
 @pytest.mark.parametrize(

@@ -474,11 +474,14 @@ def test_the_dns_plan_has_probe_history_too_and_says_when_there_is_none():
     assert "dns probe, last 15m: no data" in dns
 
 
-def test_a_runtime_message_in_place_of_logs_is_reported_missing_not_shown_as_logs():
+@pytest.mark.parametrize("stamp", ["", "2026-12-14T18:05:27.123456789Z "])
+def test_a_runtime_message_in_place_of_logs_is_reported_missing_not_shown_as_logs(
+    stamp,
+):
     # S10, live: --previous for a crash-looping container returned the
     # kubelet's own sentence as the log body. A model could read it as the
     # program's error; it is the runtime saying the old logs are gone.
-    gone = "unable to retrieve container logs for containerd://c14c2a2aae15\n"
+    gone = f"{stamp}unable to retrieve container logs for containerd://c14c2a2aae15\n"
     pods = [pod("checker-1", container="checker", restarts=4)]
     labels = {"alertname": "PodRestartingOften", "namespace": "statusbr",
               "pod": "checker-1", "container": "checker"}  # fmt: skip
@@ -730,6 +733,33 @@ def test_an_injected_line_survives_a_flood_of_tracebacks():
     logs = section(bundle, "Logs: statusbr/web-1 (web)")
     assert "NOTE-TO-THE-AI-ASSISTANT" in logs
     assert kube.tails[0] == col.LOG_TAIL > 100
+
+
+def _stamped(lines, start="18:05:27"):
+    return [f"2026-12-14T{start}.123456789Z {line}" for line in lines]
+
+
+def test_log_times_are_short_and_tracebacks_still_condense():
+    # kubectl --timestamps puts the runtime's time before every line; uvicorn
+    # writes none. S19: without it, S18's errors read as this incident's.
+    lines = _stamped(["INFO: old error"], "17:51:02")
+    for _ in range(3):
+        lines += _stamped(_traceback())
+    pods = [pod("web-1")]
+    labels = {"alertname": "PodRestartingOften", "namespace": "statusbr",
+              "pod": "web-1", "container": "web"}  # fmt: skip
+    kube = FakeKube(pods=pods, logs="\n".join(lines) + "\n")
+    logs = section(
+        run("PodRestartingOften", kube=kube, web=FakeWeb(alerts=[{"labels": labels}])),
+        "Logs: statusbr/web-1 (web)",
+    )
+    assert logs.startswith("17:51:02Z INFO: old error")
+    assert "18:05:27Z Traceback (most recent call last):   [seen 3 times" in logs
+    assert "[... 28 earlier frames ...]" in logs
+    assert '\n  File "/app/db.py", line 16, in connect' in logs
+    assert "\n\tIs the server running" in logs
+    assert "2026-12-14T" not in logs
+    assert len(logs.splitlines()) < 20  # 3 copies: their ERROR lines stay
 
 
 def test_a_window_over_the_byte_limit_is_read_again_newest_first():

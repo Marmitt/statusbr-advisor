@@ -44,7 +44,12 @@ FALLBACK_TAIL = 100  # when the window passes the byte limit
 TRACE_FRAMES = 3  # frames kept at the end of a Python traceback
 MIDWAY = "[a traceback that began before the window]"
 # The kubelet's answer when a restarted container's old logs are gone.
-LOGS_GONE = re.compile(r"unable to retrieve container logs for \S+\s*")
+LOGS_GONE = re.compile(
+    r"(?:\d\d:\d\d:\d\dZ )?unable to retrieve container logs for \S+\s*"
+)
+# kubectl --timestamps: RFC 3339 time, a space, then the line as written.
+STAMP = re.compile(r"\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)(?:\.\d+)?Z (.*)")
+TRACE_HEADER = re.compile(r"(?:\d\d:\d\d:\d\dZ )?Traceback \(most recent call last\):")
 EVENT_WINDOW = timedelta(hours=2)  # when the alert's start is unknown
 BEFORE_ALERT = timedelta(minutes=30)  # events shown from this long before it
 
@@ -109,6 +114,23 @@ def squeeze(text: str, keep_over: int = 3) -> str:
     return "\n".join(out)
 
 
+def short_times(text: str) -> str:
+    """The runtime's time as HH:MM:SSZ (UTC; the bundle holds the date) on
+    lines that start a record, none on indented ones, so a traceback still
+    reads as one. Without it the model saw an earlier incident's errors next
+    to this one's and could tell only their order, not their age (S19)."""
+    out = []
+    for line in text.splitlines():
+        m = STAMP.fullmatch(line)
+        if not m:
+            out.append(line)
+        elif not m[2] or m[2][0] in " \t":
+            out.append(m[2])
+        else:
+            out.append(f"{m[1]}Z {m[2]}")
+    return "\n".join(out)
+
+
 def condense_tracebacks(text: str, keep: int = TRACE_FRAMES) -> str:
     """Python tracebacks cut to their last frames and their error; identical
     ones (numbers aside) shown once, at their last place, with a count. The
@@ -121,7 +143,7 @@ def condense_tracebacks(text: str, keep: int = TRACE_FRAMES) -> str:
     parts: list[tuple[str, list[str]]] = []  # ("", [line]) or (shape, block)
     i = 0
     while i < len(lines):
-        if not lines[i].startswith(("Traceback (most recent call last):", MIDWAY)):
+        if not (TRACE_HEADER.match(lines[i]) or lines[i] == MIDWAY):
             parts.append(("", [lines[i]]))
             i += 1
             continue
@@ -487,7 +509,7 @@ class Collector:
                 self.add(
                     f"Logs: {namespace}/{name} ({cname})",
                     f"kubectl -n {namespace} logs {name} -c {cname} "
-                    f"--since-time={self.since} --tail={LOG_TAIL}",
+                    f"--since-time={self.since} --tail={LOG_TAIL} --timestamps",
                     cap,
                     lambda n=name, cn=cname: self._logs(
                         namespace, n, cn, tail=LOG_TAIL
@@ -498,7 +520,7 @@ class Collector:
                 self.add(
                     f"Logs before the last restart: {namespace}/{name} ({cname})",
                     f"kubectl -n {namespace} logs {name} -c {cname} --previous "
-                    f"--since-time={self.since} --tail={LOG_TAIL}",
+                    f"--since-time={self.since} --tail={LOG_TAIL} --timestamps",
                     cap,
                     lambda n=name, cn=cname: self._logs(
                         namespace, n, cn, previous=True, tail=LOG_TAIL
@@ -523,6 +545,7 @@ class Collector:
                 f"\n(the window was over {LOG_BYTES / 1e6:g} MB: only the newest "
                 f"{FALLBACK_TAIL} lines were read)"
             )
+        text = short_times(text)
         if LOGS_GONE.fullmatch(text):
             # The kubelet's own sentence in place of the logs (S10, live):
             # not the program's words, so it must not read as them.
