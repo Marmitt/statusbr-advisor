@@ -37,7 +37,8 @@ FORMAT = 1
 TOTAL = 32_000  # bytes of section text, about 8,000 tokens
 LINE = 1_000  # longer lines are shortened
 LOG_TAIL = 100
-EVENT_WINDOW = timedelta(hours=2)
+EVENT_WINDOW = timedelta(hours=2)  # when the alert's start is unknown
+BEFORE_ALERT = timedelta(minutes=30)  # events shown from this long before it
 
 
 def size(text: str) -> int:
@@ -123,7 +124,7 @@ class Collector:
         self.missing: list[dict] = []
         self.targets: list[dict] = []  # labels of the alert being collected
         self.revision: str | None = None
-        self.since = _iso(datetime.now(UTC) - EVENT_WINDOW)
+        self.alert_started: datetime | None = None
 
     # -- bookkeeping -------------------------------------------------------
 
@@ -158,6 +159,23 @@ class Collector:
 
     # -- what every alert gets ---------------------------------------------
 
+    def _started(self, when: str | None) -> None:
+        try:
+            moment = datetime.fromisoformat(str(when).replace("Z", "+00:00"))
+        except ValueError:
+            return
+        if self.alert_started is None or moment < self.alert_started:
+            self.alert_started = moment
+
+    @property
+    def since(self) -> str:
+        """Events from 30 minutes before the alert started: what led up to it.
+        Older ones (an earlier incident, a cluster stopped for days) are
+        counted, not shown. Without a known start: the last 2 hours."""
+        if self.alert_started:
+            return _iso(self.alert_started - BEFORE_ALERT)
+        return _iso(datetime.now(UTC) - EVENT_WINDOW)
+
     def alerts_now(self, name: str) -> str:
         lines = []
         for a in sorted(
@@ -168,6 +186,7 @@ class Collector:
             this = lbl.get("alertname") == name
             if this:
                 self.targets.append(lbl)
+                self._started(a.get("startsAt"))
             lines.append(
                 f"{'>>' if this else '  '} {(a.get('status') or {}).get('state', '?')} "
                 f"{lbl.get('alertname')} since {a.get('startsAt')} "
@@ -183,6 +202,7 @@ class Collector:
             rest = {k: v for k, v in m.items() if k not in ("__name__", "alertstate")}
             if m.get("alertname") == name and not self.targets:
                 self.targets.append(rest)  # it fired, but is no longer active
+                self._started(_time(values[0][0]))
             lines.append(
                 f"{m.get('alertname')} {describe.labels(rest, skip=('alertname',))} "
                 f"firing from {_time(values[0][0])} to {_time(values[-1][0])}"

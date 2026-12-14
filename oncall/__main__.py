@@ -8,6 +8,7 @@ Prints what was collected (titles, sizes, what is missing), never the content.
 import argparse
 import json
 import os
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +19,22 @@ from oncall.kube import Kube, Refused
 from oncall.web import Web
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def provenance(root: Path = ROOT) -> dict:
+    """Which version of the collector made this bundle: bundles made by
+    different versions must not be compared as if they were the same."""
+
+    def git(*args: str) -> str:
+        # Fixed arguments, on the collector's own repository.
+        argv = ["git", "-C", str(root), *args]  # noqa: S607
+        done = subprocess.run(argv, capture_output=True, text=True)  # noqa: S603
+        return done.stdout.strip() if done.returncode == 0 else ""
+
+    return {
+        "commit": git("rev-parse", "HEAD") or "unknown",
+        "changed_since_commit": bool(git("status", "--porcelain", "--", "oncall")),
+    }
 
 
 def write_bundle(bundle: dict, out: Path) -> Path:
@@ -63,6 +80,7 @@ def main(argv=None) -> int:
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 2
+    bundle["collector"] = provenance()
     path = write_bundle(bundle, args.out)
     print(summary(bundle, path))
     if not bundle["valid"]:

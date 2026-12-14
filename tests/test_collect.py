@@ -302,6 +302,33 @@ def test_a_synced_commit_outside_apps_points_at_the_last_one_inside():
     assert "aaaaaaa change" in change["text"]
 
 
+def test_events_start_30_minutes_before_the_alert():
+    # An earlier incident's events (40 min before the alert) stay out.
+    alert = {
+        "labels": {"alertname": "StatusPageDown"},
+        "startsAt": "2026-12-14T14:18:27.336Z",
+    }
+    earlier = {"type": "Warning", "reason": "Failed", "message": "previous incident",
+               "lastTimestamp": "2026-12-14T13:37:13Z"}  # fmt: skip
+    cause = {"type": "Normal", "reason": "ScalingReplicaSet", "message": "scaled to 0",
+             "lastTimestamp": "2026-12-14T14:04:25Z"}  # fmt: skip
+    bundle = run(kube=FakeKube(events=[earlier, cause]), web=FakeWeb(alerts=[alert]))
+    events = next(s for s in bundle["sections"] if s["title"] == "Events in statusbr")
+    assert "scaled to 0" in events["text"]
+    assert "previous incident" not in events["text"]
+    assert events["text"].startswith("(1 events older than 2026-12-14T13:48:27Z")
+
+
+def test_provenance_names_the_collector_commit():
+    from oncall.__main__ import provenance
+
+    found = provenance()
+    assert len(found["commit"]) == 40 and set(found) == {
+        "commit",
+        "changed_since_commit",
+    }
+
+
 def test_old_events_are_counted_but_not_shown():
     old = {"type": "Warning", "reason": "BackOff", "message": "old trouble",
            "lastTimestamp": "2020-01-01T00:00:00Z"}  # fmt: skip
