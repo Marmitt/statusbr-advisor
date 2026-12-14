@@ -58,10 +58,11 @@ class FakeKube:
 
 
 class FakeWeb:
-    def __init__(self, alerts=None, history=None, fail=()):
+    def __init__(self, alerts=None, history=None, fail=(), answers=None):
         self.alerts = alerts or []
         self.history = history or []
         self.fail = fail
+        self.answers = answers or {}  # query prefix -> Prometheus result list
         self.urls = []
 
     def get(self, url, max_bytes=256_000):
@@ -74,6 +75,9 @@ class FakeWeb:
         if parts.path == "/api/v1/query":
             query = parse_qs(parts.query)["query"][0]
             result = self.history if query.startswith("ALERTS") else []
+            for prefix, answer in self.answers.items():
+                if query.startswith(prefix):
+                    result = answer
             return 200, json.dumps({"data": {"result": result}})
         if parts.path == "/api/v1/targets":
             return 200, json.dumps({"data": {"activeTargets": []}})
@@ -426,3 +430,32 @@ def test_a_collection_the_mac_slept_through_is_marked_invalid():
 
 def test_a_normal_collection_is_valid():
     assert run()["valid"] is True
+
+
+def section(bundle, title):
+    return next(s["text"] for s in bundle["sections"] if s["title"] == title)
+
+
+def _series(value, **labels):
+    return {"metric": labels, "value": [0, value]}
+
+
+def test_an_outage_that_comes_and_goes_shows_in_the_probe_history():
+    # S06, live: StatusPageDown was firing, yet the snapshot caught the page
+    # in an up moment (200, probe_success 1). Only the last 15 minutes tell
+    # a flapping outage from a false alarm.
+    page = {"job": "page", "instance": "http://traefik/"}
+    web = FakeWeb(
+        answers={
+            'avg_over_time(probe_success{job="page"}[15m])': [_series("0.6", **page)],
+            'changes(probe_success{job="page"}[15m])': [_series("7", **page)],
+        }
+    )
+    probes = section(run("StatusPageDown", web=web), "Probes")
+    assert "succeeded 60% of the time" in probes
+    assert "changed state 7 times" in probes
+
+
+def test_the_dns_plan_has_probe_history_too_and_says_when_there_is_none():
+    dns = section(run("ClusterDNSDown"), "DNS")
+    assert "dns probe, last 15m: no data" in dns

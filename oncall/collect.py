@@ -279,6 +279,31 @@ class Collector:
                 )
         return "\n".join(out)
 
+    def probe_history(self, job: str, window: str = "15m") -> str:
+        """How the probe did over the window, in words. A snapshot alone
+        can catch a flapping outage in an up moment (S06, live)."""
+        selector = f'probe_success{{job="{job}"}}'
+        try:
+            share = self.query(f"avg_over_time({selector}[{window}])")
+            flips = self.query(f"changes({selector}[{window}])")
+        except Unavailable as e:
+            return f"{job} probe, last {window}: no answer ({e})"
+        if not share:
+            return f"{job} probe, last {window}: no data"
+        flips_by = {describe.labels(r["metric"]): r["value"][1] for r in flips}
+        out = []
+        for r in share[:5]:
+            where = describe.labels(r["metric"])
+            try:
+                percent = f"{round(float(r['value'][1]) * 100)}%"
+            except (TypeError, ValueError):
+                percent = "?"
+            out.append(
+                f"{job} probe {where}, last {window}: succeeded {percent} of the "
+                f"time, changed state {flips_by.get(where, '?')} times"
+            )
+        return "\n".join(out)
+
     def targets_text(self) -> str:
         data = self._json(PROMETHEUS, "/api/v1/targets?state=active")["data"]
         out = []
@@ -497,12 +522,16 @@ def _status_page_down(c: Collector) -> None:
         "Probes",
         "Prometheus queries",
         800,
-        lambda: c.vectors(
-            [
-                'probe_success{job="page"}',
-                'probe_http_status_code{job="page"}',
-                'probe_success{job="dns"}',
-            ]
+        lambda: (
+            c.vectors(
+                [
+                    'probe_success{job="page"}',
+                    'probe_http_status_code{job="page"}',
+                    'probe_success{job="dns"}',
+                ]
+            )
+            + "\n"
+            + c.probe_history("page")
         ),
     )
     c.logs_for("statusbr", "app.kubernetes.io/name=web", 3000)
@@ -537,12 +566,16 @@ def _cluster_dns_down(c: Collector) -> None:
         "DNS",
         "Prometheus queries",
         800,
-        lambda: c.vectors(
-            [
-                'probe_success{job="dns"}',
-                'kube_deployment_spec_replicas{deployment="coredns"}',
-                'kube_deployment_status_replicas_available{deployment="coredns"}',
-            ]
+        lambda: (
+            c.vectors(
+                [
+                    'probe_success{job="dns"}',
+                    'kube_deployment_spec_replicas{deployment="coredns"}',
+                    'kube_deployment_status_replicas_available{deployment="coredns"}',
+                ]
+            )
+            + "\n"
+            + c.probe_history("dns")
         ),
     )
     c.logs_for("kube-system", "k8s-app=kube-dns", 2000, max_pods=1)
