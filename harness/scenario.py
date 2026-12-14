@@ -18,7 +18,7 @@ ACTIONS = {
     "scale": {"namespace", "deployment", "replicas", "for_seconds"},
     "docker_stop": {"container"},
     "sql": {"sql"},
-    "visit": {"path", "count"},
+    "visit": {"path", "count", "every_seconds"},
     "wait": {"seconds"},
 }
 
@@ -129,6 +129,8 @@ def step_problems(n: int, step: dict) -> list[str]:
             found.append(f"{where}: visit needs a path starting with one '/'")
         if not _is_int(step.get("count"), 1, 20):
             found.append(f"{where}: count must be 1 to 20")
+        if "every_seconds" in step and not _is_int(step["every_seconds"], 1, 120):
+            found.append(f"{where}: every_seconds must be 1 to 120")
     elif action == "wait":
         if not _is_int(step.get("seconds"), 1, 1800):
             found.append(f"{where}: seconds must be 1 to 1800")

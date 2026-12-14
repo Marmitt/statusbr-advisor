@@ -197,3 +197,14 @@ def test_the_real_shell_refuses_any_other_address():
         live.Shell().get("http://example.com/")
     with pytest.raises(live.Refused, match="may only go to"):
         live.Shell().get("http://localhost:8080.example.com/")
+
+
+def test_visits_can_be_spread_out_like_a_bot_that_keeps_coming_back(project):
+    # S19, live: 5 visits in one burst were pushed out of the last 100 log
+    # lines by the failing page's tracebacks before the collection ran.
+    # Spread out, some always land in the window that gets read.
+    shell = FakeShell()
+    visit = {"action": "visit", "path": "/x", "count": 3, "every_seconds": 20}
+    harness(project, shell).break_scenario({"id": "S99", "steps": [visit]})
+    assert shell.visited == ["http://localhost:8080/x"] * 3
+    assert shell.slept == [20, 20]  # between visits, not after the last

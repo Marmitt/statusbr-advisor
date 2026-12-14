@@ -182,3 +182,18 @@ def test_alert_names_are_read_from_the_rules_file():
         "      - alert: StatusPageDown\n      - alert: TargetDown\n"
     )
     assert scenario.alert_names(text) == {"StatusPageDown", "TargetDown"}
+
+
+@pytest.mark.parametrize("every", [0, 121, "20", 2.5])
+def test_visit_spacing_is_a_whole_number_of_seconds_up_to_two_minutes(every):
+    scn = good()
+    scn["steps"].append({"action": "visit", "path": "/x", "count": 2,
+                         "every_seconds": every})  # fmt: skip
+    assert any("every_seconds" in p for p in check(scn))
+
+
+def test_visit_spacing_within_range_is_accepted():
+    scn = good()
+    scn["steps"].append({"action": "visit", "path": "/x", "count": 2,
+                         "every_seconds": 20})  # fmt: skip
+    assert check(scn) == []

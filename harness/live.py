@@ -86,7 +86,10 @@ def describe(step: dict) -> str:
     if action == "sql":
         return "run a query in statusbr/db-0: " + " ".join(step["sql"].split())
     if action == "visit":
-        return f"visit {visit_url(step['path'])} {step['count']} times"
+        every = (
+            f", every {step['every_seconds']} s" if step.get("every_seconds") else ""
+        )
+        return f"visit {visit_url(step['path'])} {step['count']} times{every}"
     return f"wait {step['seconds']} s"
 
 
@@ -197,8 +200,15 @@ class Harness:
         self.shell.run(argv, input=step["sql"], check=False)
 
     def _do_visit(self, step: dict) -> None:
+        # every_seconds: like a bot that keeps coming back, so some visits
+        # are always among the newest log lines (S19, live: one burst was
+        # pushed out of the last 100 lines by the failing page's tracebacks).
         url = visit_url(step["path"])
-        codes = [self.shell.get(url) for _ in range(step["count"])]
+        codes = []
+        for i in range(step["count"]):
+            if i and step.get("every_seconds"):
+                self.shell.sleep(step["every_seconds"])
+            codes.append(self.shell.get(url))
         print(f"  answers: {codes}")
 
     def _do_wait(self, step: dict) -> None:
