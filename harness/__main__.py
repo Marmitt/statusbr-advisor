@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from harness import collect, live, offline, scenario
+from harness import collect, live, offline, scenario, watch
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = ROOT / "scenarios"
@@ -93,6 +93,11 @@ def cmd_collect(args) -> int:
     return collect.collect(args.alert, ROOT)
 
 
+def cmd_wait(args) -> int:
+    found = watch.wait(args.alerts, args.minutes)
+    return 0 if set(args.alerts) <= set(found) else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -114,6 +119,10 @@ def main(argv=None) -> int:
     )
     col.add_argument("alert")
     col.set_defaults(run=cmd_collect)
+    wt = sub.add_parser("wait", help="wait until alerts fire; print when (UTC)")
+    wt.add_argument("alerts", nargs="+")
+    wt.add_argument("--minutes", type=float, default=10)
+    wt.set_defaults(run=cmd_wait)
     args = parser.parse_args(argv)
     try:
         return args.run(args)
