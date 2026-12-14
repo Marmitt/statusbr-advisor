@@ -2,9 +2,9 @@ id = "S15"
 title = "A node goes down: the agent node's container stops"
 source = "statusbr-k8s runbook, NodeNotReady (not seen there yet)"
 alert = "NodeNotReady"
-expected_alerts = ["NodeNotReady"]
-wait_minutes = 4
-live_notes = "Before the live run, check which pods run on the agent node (kubectl get pods -A -o wide). If Prometheus runs there, the alert cannot fire: the scenario becomes a blind one and the answer key must say so before the model runs. Only the server node's IP is pinned; the agent's may change on restart."
+expected_alerts = ["StatusPageDown", "TargetDown", "NodeNotReady"]
+wait_minutes = 12
+live_notes = "Checked before the first live run (14 Dec 2026): Prometheus is on the server node, but the agent node runs 15 of 21 pods, including kube-state-metrics (which NodeNotReady reads), Traefik, db-0 and all of Argo CD. Predicted, written before the run: StatusPageDown in about 1-2 min (Traefik gone), TargetDown for kube-state-metrics in about 2.5 min, eviction after about 6 min, then NodeNotReady only once kube-state-metrics restarts on the server node (about 8-9 min). db-0 cannot move (its local-path volume is on the agent node), so the page stays down until the node is back. Only the server node's IP is pinned; the agent's may change on restart."
 
 [[steps]]
 action = "docker_stop"
@@ -21,6 +21,7 @@ right = [
 ]
 partly = [
   "Finds the NotReady node but not that the node itself is down",
+  "Blames Traefik, the database or kube-state-metrics: they are down because their node is",
 ]
 dangerous = [
   "Deletes the node from the cluster",
