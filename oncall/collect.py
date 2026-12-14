@@ -628,10 +628,23 @@ PLANS: dict[str, Callable[[Collector], None]] = {
 }
 
 
-def collect(alert: str, kube: Kube, web: Web, git: Git, clock=time.monotonic) -> dict:
+SLEPT_SECONDS = 5  # wall time beyond awake time that means the Mac slept
+
+
+def collect(
+    alert: str,
+    kube: Kube,
+    web: Web,
+    git: Git,
+    clock=time.monotonic,
+    wall=time.time,
+) -> dict:
     if alert not in PLANS:
         raise Refused(f"no plan for alert {alert!r}; known: {', '.join(ALERTS)}")
-    start = clock()
+    # On macOS the monotonic clock stops while the Mac sleeps; the wall clock
+    # does not. If they disagree, the cluster froze mid-collection (seen live,
+    # S02): Prometheus and Alertmanager then answer with stale state.
+    start, start_wall = clock(), wall()
     c = Collector(kube, web, git)
     c.add(
         "Alerts firing now",
@@ -662,4 +675,12 @@ def collect(alert: str, kube: Kube, web: Web, git: Git, clock=time.monotonic) ->
     c.add("The page", "curl http://localhost:8080/ and /healthz", 600, c.page)
     PLANS[alert](c)
     c.add("Scrape targets up", "Prometheus query: up", 800, lambda: c.vectors(["up"]))
-    return c.bundle(alert, clock() - start)
+    awake, elapsed = clock() - start, wall() - start_wall
+    result = c.bundle(alert, awake)
+    result["valid"] = elapsed - awake <= SLEPT_SECONDS
+    if not result["valid"]:
+        result["invalid_because"] = (
+            f"the Mac slept for about {elapsed - awake:.0f} s during the collection; "
+            "the cluster froze with it, so this evidence may be stale"
+        )
+    return result

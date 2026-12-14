@@ -99,3 +99,12 @@ def test_the_port_forward_is_closed_even_when_the_collector_fails(
     with pytest.raises(RuntimeError):
         hc.collect("StatusPageDown", tmp_path, popen=popen, run=run, env={})
     assert forward.stopped
+
+
+def test_live_commands_keep_the_mac_awake_for_their_whole_life(monkeypatch):
+    from harness import __main__ as cli
+
+    started = []
+    monkeypatch.setattr(cli.shutil, "which", lambda name: "/usr/bin/caffeinate")
+    cli.keep_awake(popen=lambda argv: started.append(argv), pid=4242)
+    assert started == [["caffeinate", "-i", "-w", "4242"]]

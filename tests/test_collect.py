@@ -386,3 +386,16 @@ def test_the_limit_holds_whatever_the_limit_is(monkeypatch, total):
         "StatusPageDown", FakeKube(pods=pods, logs=noisy), FakeWeb(), FakeGit()
     )
     assert bundle["section_bytes"] <= total
+
+
+def test_a_collection_the_mac_slept_through_is_marked_invalid():
+    awake = iter([100.0, 101.2])  # 1.2 s awake...
+    wall = iter([1000.0, 1218.0])  # ...but 218 s on the wall clock
+    bundle = collect("StatusPageDown", FakeKube(), FakeWeb(), FakeGit(),
+                     clock=lambda: next(awake), wall=lambda: next(wall))  # fmt: skip
+    assert bundle["valid"] is False
+    assert "slept for about 217 s" in bundle["invalid_because"]
+
+
+def test_a_normal_collection_is_valid():
+    assert run()["valid"] is True

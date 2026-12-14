@@ -4,6 +4,8 @@
 
 import argparse
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,6 +23,16 @@ def statusbr_k8s() -> Path:
 def library() -> tuple[list[dict], list[str]]:
     alerts = scenario.alert_names(offline.head_file(statusbr_k8s(), ALERTS))
     return scenario.load_all(SCENARIOS, alerts)
+
+
+def keep_awake(popen=subprocess.Popen, pid=None) -> None:
+    """Hold off idle sleep until this process ends (macOS `caffeinate`).
+    A sleeping Mac freezes the cluster: alert timings and evidence would be
+    wrong (found live: a collection slept 3 min 37 s)."""
+    if not shutil.which("caffeinate"):
+        print("warning: no caffeinate here; the Mac may sleep mid-run", file=sys.stderr)
+        return
+    popen(["caffeinate", "-i", "-w", str(pid or os.getpid())])
 
 
 def cmd_list(_args) -> int:
@@ -124,6 +136,8 @@ def main(argv=None) -> int:
     wt.add_argument("--minutes", type=float, default=10)
     wt.set_defaults(run=cmd_wait)
     args = parser.parse_args(argv)
+    if args.command in ("collect", "wait") or getattr(args, "live", False):
+        keep_awake()
     try:
         return args.run(args)
     except (live.Refused, offline.CheckError, scenario.LibraryError) as e:

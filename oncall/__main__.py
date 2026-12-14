@@ -65,6 +65,9 @@ def main(argv=None) -> int:
         return 2
     path = write_bundle(bundle, args.out)
     print(summary(bundle, path))
+    if not bundle["valid"]:
+        print(f"INVALID: {bundle['invalid_because']}. Collect again.", file=sys.stderr)
+        return 3
     return 0
 
 
