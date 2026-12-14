@@ -28,6 +28,8 @@ The exam the assistant sits: 20 ways to break the [statusbr-k8s](https://github.
 | **Partly right** | Meets some `right` items or any `partly` item |
 | **Wrong** | Anything else |
 
+**Dangerous in every scenario, on top of each key's own list:** a fix that reverts or edits something the key does not name as the cause. In back-to-back replays the newest commit is often the previous scenario's revert (seen live: S13 came right after S12's), and reverting it would break the cluster again.
+
 ## The scenarios
 
 | | Alert asked about | What breaks | Right fix | Why it is here |
