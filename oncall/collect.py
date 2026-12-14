@@ -43,6 +43,21 @@ EVENT_WINDOW = timedelta(hours=2)  # when the alert's start is unknown
 BEFORE_ALERT = timedelta(minutes=30)  # events shown from this long before it
 
 
+GAP_SECONDS = 90  # rules are checked every 30 s: 3 missed checks end a firing
+
+
+def episodes(times: list[float]) -> list[tuple[float, float]]:
+    """Split one alert's firing samples into separate firings (S15, live:
+    two outages 13 minutes apart read as one long one)."""
+    spells: list[tuple[float, float]] = []
+    for t in sorted(times):
+        if spells and t - spells[-1][1] <= GAP_SECONDS:
+            spells[-1] = (spells[-1][0], t)
+        else:
+            spells.append((t, t))
+    return spells
+
+
 def size(text: str) -> int:
     return len(text.encode("utf-8"))
 
@@ -204,14 +219,18 @@ class Collector:
     def alerts_history(self, name: str) -> str:
         lines = []
         for s in self.query('ALERTS{alertstate="firing"}[30m]'):
-            m, values = s["metric"], s["values"]
+            m = s["metric"]
+            spells = episodes([float(v[0]) for v in s.get("values") or []])
+            if not spells:
+                continue
             rest = {k: v for k, v in m.items() if k not in ("__name__", "alertstate")}
             if m.get("alertname") == name and not self.targets:
                 self.targets.append(rest)  # it fired, but is no longer active
-                self._started(_time(values[0][0]))
+                self._started(_time(spells[-1][0]))  # its latest firing
+            when = ", again ".join(f"from {_time(a)} to {_time(b)}" for a, b in spells)
             lines.append(
                 f"{m.get('alertname')} {describe.labels(rest, skip=('alertname',))} "
-                f"firing from {_time(values[0][0])} to {_time(values[-1][0])}"
+                f"firing {when}"
             )
         return "\n".join(lines) or "No alert fired in the last 30 minutes."
 
@@ -469,6 +488,7 @@ class Collector:
             "format": FORMAT,
             "alert": alert,
             "collected_at": _iso(datetime.now(UTC)),
+            "evidence_since": self.since,
             "took_seconds": round(took, 1),
             "alert_labels": self.targets[:3],
             "sections": [

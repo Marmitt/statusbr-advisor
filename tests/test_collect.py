@@ -278,7 +278,7 @@ def test_a_resolved_alert_is_found_in_the_history():
     series = [{"metric": {"__name__": "ALERTS", "alertname": "PodCannotStart",
                           "alertstate": "firing", "namespace": "statusbr",
                           "pod": "web-1"},
-               "values": [[1765713600, "1"], [1765714200, "1"]]}]  # fmt: skip
+               "values": [[1765713600 + 30 * i, "1"] for i in range(21)]}]  # fmt: skip
     bundle = run("PodCannotStart", web=FakeWeb(history=series))
     assert bundle["alert_labels"][0]["pod"] == "web-1"
     history = next(s for s in bundle["sections"] if s["title"].startswith("Alerts in"))
@@ -517,3 +517,63 @@ def test_no_lines_in_the_window_says_so():
                  web=FakeWeb(alerts=[alert]))  # fmt: skip
     logs = section(bundle, "Logs: statusbr/checker-1 (checker)")
     assert logs == "(no log lines since 2026-12-14T16:26:57Z)"
+
+
+def _pod_on_a_dead_node():
+    # The shape the API returned for db-0 in S15 (live, 14 Dec): the node
+    # stopped, the node controller set Ready=False and later evicted the pod,
+    # but the containers' own status still said ready (nobody could update it).
+    return {
+        "metadata": {"name": "db-0", "deletionTimestamp": "2026-12-14T17:20:51Z"},
+        "spec": {"nodeName": "k3d-statusbr-agent-0",
+                 "containers": [{"name": "postgres"}]},
+        "status": {
+            "phase": "Running",
+            "conditions": [
+                {"type": "Ready", "status": "False",
+                 "lastTransitionTime": "2026-12-14T17:15:20Z"},
+                {"type": "ContainersReady", "status": "True"},
+                {"type": "DisruptionTarget", "status": "True",
+                 "reason": "DeletionByTaintManager",
+                 "lastTransitionTime": "2026-12-14T17:20:20Z"},
+            ],
+            "containerStatuses": [
+                {"name": "postgres", "ready": True, "restartCount": 4,
+                 "state": {"running": {}}},
+            ],
+        },
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize("view", ["pods", "pods_brief"])
+def test_a_pod_on_a_dead_node_does_not_look_ready(view):
+    from oncall import describe
+
+    text = getattr(describe, view)([_pod_on_a_dead_node()])
+    assert "ready 1/1" not in text
+    assert "Ready=False since 2026-12-14T17:15:20Z" in text
+    assert "being deleted since 2026-12-14T17:20:51Z" in text
+    assert "DeletionByTaintManager" in text
+
+
+def _epoch(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+
+
+def test_two_firings_of_one_alert_are_two_episodes_not_one():
+    # S15, live: the history said StatusPageDown fired "from 17:01:57 to
+    # 17:23:27", gluing S13's outage to S15's and hiding 13 quiet minutes.
+    first, second = _epoch("2026-12-14T17:01:57Z"), _epoch("2026-12-14T17:16:27Z")
+    values = [[first + 30 * i, "1"] for i in range(4)]
+    values += [[second + 30 * i, "1"] for i in range(15)]
+    series = [{"metric": {"__name__": "ALERTS", "alertname": "StatusPageDown",
+                          "alertstate": "firing", "job": "page"},
+               "values": values}]  # fmt: skip
+    bundle = run("StatusPageDown", web=FakeWeb(history=series))
+    history = section(bundle, "Alerts in the last 30 minutes")
+    assert (
+        "firing from 2026-12-14T17:01:57Z to 2026-12-14T17:03:27Z, "
+        "again from 2026-12-14T17:16:27Z to 2026-12-14T17:23:27Z"
+    ) in history
+    # Events and logs are anchored to the latest firing, not the first.
+    assert bundle["evidence_since"] == "2026-12-14T16:46:27Z"

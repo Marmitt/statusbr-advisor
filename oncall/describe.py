@@ -110,12 +110,46 @@ def _container(c: dict, st: dict, init: bool) -> list[str]:
     return lines
 
 
+def _pod_state(pod: dict) -> tuple[str, list[str]]:
+    """ "ready N/M" and notes, as the API knows them now. On a node that
+    stopped reporting, the containers' own "ready" can no longer change, so
+    the pod's Ready condition and its deletion are what is true (S15, live:
+    db-0 said ready 1/1 while its node was down and it was being evicted)."""
+    meta, spec, status = pod["metadata"], pod.get("spec", {}), pod.get("status", {})
+    current = status.get("containerStatuses") or []
+    total = len(spec.get("containers", []))
+    ready = sum(1 for c in current if c.get("ready"))
+    conditions = {c.get("type"): c for c in status.get("conditions") or []}
+    notes = []
+    pod_ready = conditions.get("Ready") or {}
+    if pod_ready.get("status") == "False" and total and ready == total:
+        ready = 0
+        notes.append(
+            f"pod Ready=False since {pod_ready.get('lastTransitionTime', '?')}, "
+            "though its containers last reported ready"
+        )
+    if meta.get("deletionTimestamp"):
+        target = conditions.get("DisruptionTarget") or {}
+        why = (
+            f" ({target['reason']})"
+            if target.get("status") == "True" and target.get("reason")
+            else ""
+        )
+        notes.append(f"being deleted since {meta['deletionTimestamp']}{why}")
+    return f"ready {ready}/{total}", notes
+
+
 def _in_trouble(pod: dict) -> bool:
-    """Not Running, terminating, a container not ready, or one waiting."""
+    """Not Running, terminating, not Ready, a container not ready, or one waiting."""
     status = pod.get("status", {})
     if status.get("phase") not in ("Running", "Succeeded"):
         return True
     if pod["metadata"].get("deletionTimestamp"):
+        return True
+    if any(
+        c.get("type") == "Ready" and c.get("status") == "False"
+        for c in status.get("conditions") or []
+    ):
         return True
     every = (status.get("initContainerStatuses") or []) + (
         status.get("containerStatuses") or []
@@ -138,15 +172,12 @@ def pods(items: list[dict]) -> str:
     for pod in ordered:
         meta, spec, status = pod["metadata"], pod.get("spec", {}), pod.get("status", {})
         current = status.get("containerStatuses") or []
-        ready = sum(1 for c in current if c.get("ready"))
-        phase = status.get("phase", "?")
-        if meta.get("deletionTimestamp"):
-            phase += " (terminating)"
+        ready, notes = _pod_state(pod)
         out.append(
-            f"{meta['name']}: {phase}, "
-            f"ready {ready}/{len(spec.get('containers', []))}, "
+            f"{meta['name']}: {status.get('phase', '?')}, {ready}, "
             f"node {spec.get('nodeName', '-')}, started {status.get('startTime', '-')}"
         )
+        out += [f"  {note}" for note in notes]
         for cond in status.get("conditions") or []:
             if cond.get("status") != "True" and cond.get("reason"):
                 out.append(
@@ -382,12 +413,12 @@ def pods_brief(items: list[dict]) -> str:
             for c in current
             if "waiting" in (c.get("state") or {})
         ]
+        ready, notes = _pod_state(pod)
         out.append(
-            f"{pod['metadata']['name']}: {status.get('phase', '?')}, ready "
-            f"{sum(1 for c in current if c.get('ready'))}/"
-            f"{len(spec.get('containers', []))}, "
+            f"{pod['metadata']['name']}: {status.get('phase', '?')}, {ready}, "
             f"restarts {sum(c.get('restartCount', 0) for c in current)}, "
             f"node {spec.get('nodeName', '-')}"
             + (f", waiting: {', '.join(map(str, waiting))}" if waiting else "")
+            + "".join(f"; {note}" for note in notes)
         )
     return "\n".join(out) or "no pods"
