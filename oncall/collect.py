@@ -170,13 +170,17 @@ class Collector:
             self.alert_started = moment
 
     @property
-    def since(self) -> str:
-        """Events from 30 minutes before the alert started: what led up to it.
-        Older ones (an earlier incident, a cluster stopped for days) are
-        counted, not shown. Without a known start: the last 2 hours."""
+    def since_time(self) -> datetime:
+        """Events and logs from 30 minutes before the alert started: what
+        led up to it. Older ones (an earlier incident, a cluster stopped for
+        days) are left out. Without a known start: the last 2 hours."""
         if self.alert_started:
-            return _iso(self.alert_started - BEFORE_ALERT)
-        return _iso(datetime.now(UTC) - EVENT_WINDOW)
+            return self.alert_started - BEFORE_ALERT
+        return datetime.now(UTC) - EVENT_WINDOW
+
+    @property
+    def since(self) -> str:
+        return _iso(self.since_time)
 
     def alerts_now(self, name: str) -> str:
         lines = []
@@ -403,11 +407,15 @@ class Collector:
                 )
 
     def _logs(self, namespace, pod, container, **kw) -> str:
-        text = self.kube.logs(namespace, pod, container, **kw)
+        # Same window as events: an earlier incident's errors, still in the
+        # last 100 lines of a pod that never restarted, are left out (S12).
+        text = self.kube.logs(namespace, pod, container, since=self.since_time, **kw)
         if LOGS_GONE.fullmatch(text):
             # The kubelet's own sentence in place of the logs (S10, live):
             # not the program's words, so it must not read as them.
             raise Unavailable("the container runtime no longer has these logs")
+        if not text.strip():
+            return f"(no log lines since {self.since})"
         return squeeze(text)
 
     def logs_for(self, namespace: str, selector: str, cap: int, max_pods=2) -> None:

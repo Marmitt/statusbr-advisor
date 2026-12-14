@@ -14,6 +14,7 @@ import stat
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 CONTEXT = "oncall-reader"
@@ -153,6 +154,7 @@ class Kube:
         *,
         previous: bool = False,
         tail: int = 100,
+        since: datetime | None = None,
     ) -> str:
         if namespace not in NAMESPACES:
             raise Refused(f"the collector does not read logs in {namespace}")
@@ -162,6 +164,11 @@ class Kube:
         ]  # fmt: skip
         if previous:
             args.append("--previous")
+        if since is not None:
+            # A datetime only, written here: no text from outside reaches argv.
+            if not isinstance(since, datetime) or since.tzinfo is None:
+                raise Refused("since must be a datetime with a time zone")
+            args.append(f"--since-time={since.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}")
         return self._kubectl(*args)
 
 

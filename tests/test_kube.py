@@ -2,6 +2,7 @@
 
 import ast
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -173,6 +174,8 @@ def test_kinds_and_namespaces_outside_the_list_are_refused(
         lambda k: k.logs("statusbr", "--previous", "web"),
         lambda k: k.logs("statusbr", "web-1", "web --since=0"),
         lambda k: k.logs("argocd", "argocd-server-1", "server"),
+        lambda k: k.logs("statusbr", "web-1", "web", since="--all-containers"),
+        lambda k: k.logs("statusbr", "web-1", "web", since="2026-12-14T16:26:57Z"),
     ],
 )
 def test_names_cannot_turn_into_flags(reader_file, tmp_path, call):
@@ -203,3 +206,15 @@ def test_the_collector_never_imports_the_admin_side():
             else:
                 continue
             assert not any(n.split(".")[0] == "harness" for n in names), path.name
+
+
+def test_logs_since_a_moment_are_asked_in_one_fixed_format(reader_file, tmp_path):
+    # Only a datetime is accepted, and the wrapper writes the text itself:
+    # the alert's start time comes from Alertmanager, so it never reaches
+    # argv as given.
+    run = FakeRun()
+    run.result = Result(0, "", "")
+    kube = Kube(reader_file, run=run, home=tmp_path / "home")
+    start = datetime(2026, 12, 14, 13, 26, 57, tzinfo=timezone(timedelta(hours=-3)))
+    kube.logs("statusbr", "checker-1", "checker", since=start)
+    assert "--since-time=2026-12-14T16:26:57Z" in run.calls[-1]

@@ -1,6 +1,7 @@
 """The collector's plan, caps and redaction, offline, with fake sources."""
 
 import json
+from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -52,8 +53,9 @@ class FakeKube:
             return {"items": [app]}
         return {"items": []}
 
-    def logs(self, namespace, pod, container, *, previous=False, tail=100):
+    def logs(self, namespace, pod, container, *, previous=False, tail=100, since=None):
         self.calls.append(("logs", namespace, pod, container, previous))
+        self.since = since
         return self.log_text
 
 
@@ -491,3 +493,27 @@ def test_a_log_line_that_only_mentions_the_runtime_message_is_kept():
         web=FakeWeb(alerts=[{"labels": labels}]),
     )
     assert any("retrying" in s["text"] for s in bundle["sections"])
+
+
+def test_logs_start_30_minutes_before_the_alert_like_events():
+    # S12, live: the checker's last 100 lines still held S11's tracebacks,
+    # 25 minutes old, from a different incident. A model could blame the
+    # checker. Same window as events: from 30 minutes before the alert.
+    pods = [pod("checker-1", container="checker", restarts=1)]
+    alert = {"labels": {"alertname": "PodRestartingOften", "namespace": "statusbr",
+                        "pod": "checker-1", "container": "checker"},
+             "startsAt": "2026-12-14T16:56:57.336Z"}  # fmt: skip
+    kube = FakeKube(pods=pods)
+    run("PodRestartingOften", kube=kube, web=FakeWeb(alerts=[alert]))
+    assert kube.since == datetime(2026, 12, 14, 16, 26, 57, 336000, tzinfo=UTC)
+
+
+def test_no_lines_in_the_window_says_so():
+    pods = [pod("checker-1", container="checker")]
+    alert = {"labels": {"alertname": "PodRestartingOften", "namespace": "statusbr",
+                        "pod": "checker-1", "container": "checker"},
+             "startsAt": "2026-12-14T16:56:57Z"}  # fmt: skip
+    bundle = run("PodRestartingOften", kube=FakeKube(pods=pods, logs=""),
+                 web=FakeWeb(alerts=[alert]))  # fmt: skip
+    logs = section(bundle, "Logs: statusbr/checker-1 (checker)")
+    assert logs == "(no log lines since 2026-12-14T16:26:57Z)"
