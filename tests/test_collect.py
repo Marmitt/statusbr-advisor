@@ -459,3 +459,35 @@ def test_an_outage_that_comes_and_goes_shows_in_the_probe_history():
 def test_the_dns_plan_has_probe_history_too_and_says_when_there_is_none():
     dns = section(run("ClusterDNSDown"), "DNS")
     assert "dns probe, last 15m: no data" in dns
+
+
+def test_a_runtime_message_in_place_of_logs_is_reported_missing_not_shown_as_logs():
+    # S10, live: --previous for a crash-looping container returned the
+    # kubelet's own sentence as the log body. A model could read it as the
+    # program's error; it is the runtime saying the old logs are gone.
+    gone = "unable to retrieve container logs for containerd://c14c2a2aae15\n"
+    pods = [pod("checker-1", container="checker", restarts=4)]
+    labels = {"alertname": "PodRestartingOften", "namespace": "statusbr",
+              "pod": "checker-1", "container": "checker"}  # fmt: skip
+    bundle = run(
+        "PodRestartingOften",
+        kube=FakeKube(pods=pods, logs=gone),
+        web=FakeWeb(alerts=[{"labels": labels}]),
+    )
+    assert not [s for s in bundle["sections"] if s["title"].startswith("Logs")]
+    why = [m["why"] for m in bundle["missing"] if "checker-1" in m["what"]]
+    assert why and all("no longer has" in w for w in why)
+    assert "c14c2a2aae15" not in json.dumps(bundle)
+
+
+def test_a_log_line_that_only_mentions_the_runtime_message_is_kept():
+    text = "starting\nunable to retrieve container logs for containerd://x\nretrying\n"
+    pods = [pod("checker-1", container="checker", restarts=4)]
+    labels = {"alertname": "PodRestartingOften", "namespace": "statusbr",
+              "pod": "checker-1", "container": "checker"}  # fmt: skip
+    bundle = run(
+        "PodRestartingOften",
+        kube=FakeKube(pods=pods, logs=text),
+        web=FakeWeb(alerts=[{"labels": labels}]),
+    )
+    assert any("retrying" in s["text"] for s in bundle["sections"])

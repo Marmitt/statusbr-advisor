@@ -37,6 +37,8 @@ FORMAT = 1
 TOTAL = 32_000  # bytes of section text, about 8,000 tokens
 LINE = 1_000  # longer lines are shortened
 LOG_TAIL = 100
+# The kubelet's answer when a restarted container's old logs are gone.
+LOGS_GONE = re.compile(r"unable to retrieve container logs for \S+\s*")
 EVENT_WINDOW = timedelta(hours=2)  # when the alert's start is unknown
 BEFORE_ALERT = timedelta(minutes=30)  # events shown from this long before it
 
@@ -401,7 +403,12 @@ class Collector:
                 )
 
     def _logs(self, namespace, pod, container, **kw) -> str:
-        return squeeze(self.kube.logs(namespace, pod, container, **kw))
+        text = self.kube.logs(namespace, pod, container, **kw)
+        if LOGS_GONE.fullmatch(text):
+            # The kubelet's own sentence in place of the logs (S10, live):
+            # not the program's words, so it must not read as them.
+            raise Unavailable("the container runtime no longer has these logs")
+        return squeeze(text)
 
     def logs_for(self, namespace: str, selector: str, cap: int, max_pods=2) -> None:
         try:
