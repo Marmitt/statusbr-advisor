@@ -1,4 +1,4 @@
-# Design decisions and threat model
+# StatusBR Advisor: design decisions and threat model
 
 Step 1 of 7, written on 11 Dec 2026, before any code. Every later step has to fit these decisions. When a decision changes, this file changes first.
 
