@@ -41,7 +41,7 @@ SELECTOR = re.compile(
     r"^[a-z0-9./_-]+=[a-zA-Z0-9._-]+(,[a-z0-9./_-]+=[a-zA-Z0-9._-]+)*$"
 )
 TIMEOUT = "--request-timeout=10s"
-LOG_BYTES = 64_000  # read at most this much of one log; the bundle keeps less
+LOG_BYTES = 256_000  # read at most this much of one log; the bundle keeps less
 
 
 class Refused(Exception):

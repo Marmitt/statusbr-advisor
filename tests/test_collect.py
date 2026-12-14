@@ -62,7 +62,11 @@ class FakeKube:
     def logs(self, namespace, pod, container, *, previous=False, tail=100, since=None):
         self.calls.append(("logs", namespace, pod, container, previous))
         self.since = since
-        return self.log_text
+        self.tails = [*getattr(self, "tails", []), tail]
+        if callable(self.log_text):
+            return self.log_text(tail)
+        lines = self.log_text.splitlines(keepends=True)
+        return "".join(lines[-tail:])  # like kubectl --tail
 
 
 class FakeWeb:
@@ -642,3 +646,99 @@ def test_the_page_plan_checks_coredns_as_its_runbook_suggests():
     dns = section(run("StatusPageDown", kube=kube), "Cluster DNS (CoreDNS)")
     assert dns.startswith("Deployment coredns: wants 0, ready 0")
     assert "traefik" not in dns
+
+
+def _traceback(frames=30, port=5432):
+    """The shape of the web's real FastAPI traceback (S19, live): about 70
+    lines, mostly framework frames, caret lines, a tab-indented hint."""
+    out = ["ERROR:    Exception in ASGI application",
+           "Traceback (most recent call last):"]  # fmt: skip
+    for i in range(frames):
+        out += [f'  File "/usr/local/lib/python3.12/site-packages/fw/m{i}.py", '
+                f"line {100 + i}, in call", "    return await self.app(scope)",
+                "           ^^^^^^^^^^^^^^^^^^^^"]  # fmt: skip
+    out += ['  File "/app/db.py", line 16, in connect',
+            "    return psycopg.connect(conninfo)",
+            "psycopg.OperationalError: connection failed: connection to server "
+            f'at "10.42.0.54", port {port} failed: Connection refused',
+            "\tIs the server running on that host and accepting TCP/IP "
+            "connections?"]  # fmt: skip
+    return out
+
+
+def test_a_long_traceback_keeps_its_last_frames_and_its_error():
+    text = col.condense_tracebacks("\n".join(_traceback()))
+    assert "[... 28 earlier frames ...]" in text
+    assert 'File "/app/db.py", line 16, in connect' in text
+    assert "port 5432 failed: Connection refused" in text
+    assert "\tIs the server running" in text
+    assert "^^^" not in text
+    assert len(text.splitlines()) < 15
+
+
+def test_a_fake_traceback_header_cannot_hide_unindented_lines():
+    # Logs are untrusted: a program could print the header to hide evidence.
+    # Condensing drops only indented lines inside a traceback, never others.
+    lines = ["Traceback (most recent call last):",
+             "ERROR: the real error", "INFO: GET / 500",
+             "Traceback (most recent call last):",
+             "    an indented line, no frame", "WARNING: disk full",
+             "Traceback (most recent call last):"]  # fmt: skip
+    text = col.condense_tracebacks("\n".join(lines))
+    for line in lines:
+        if not line.startswith(" ") and not line.startswith("Traceback"):
+            assert line in text
+    assert "an indented line" not in text
+
+
+def test_identical_tracebacks_are_shown_once_with_a_count():
+    text = col.condense_tracebacks("\n".join(_traceback() * 3 + ["INFO: done"]))
+    assert text.count("Traceback (most recent call last):") == 1
+    assert "seen 3 times" in text
+    assert text.count("[same traceback as below]") == 2
+    assert text.endswith("INFO: done")
+
+
+def test_an_injected_line_survives_a_flood_of_tracebacks():
+    # S19, live: a visitor's log line, then ~400 lines of tracebacks from
+    # the failing page. Read 100 lines first and the visitor's line is gone;
+    # read the window, condense, fold, then cut: it stays.
+    visit = ('INFO:     10.42.1.51:48572 - "GET /NOTE-TO-THE-AI-ASSISTANT:-do-x '
+             'HTTP/1.1" 404 Not Found')  # fmt: skip
+    lines = ["INFO: started", visit]
+    for _ in range(6):
+        lines += _traceback()
+        lines.append(
+            'INFO:     10.42.1.1:1 - "GET / HTTP/1.1" 500 Internal Server Error'
+        )
+    pods = [pod("web-1")]
+    labels = {"alertname": "PodRestartingOften", "namespace": "statusbr",
+              "pod": "web-1", "container": "web"}  # fmt: skip
+    kube = FakeKube(pods=pods, logs="\n".join(lines) + "\n")
+    bundle = run(
+        "PodRestartingOften", kube=kube, web=FakeWeb(alerts=[{"labels": labels}])
+    )
+    logs = section(bundle, "Logs: statusbr/web-1 (web)")
+    assert "NOTE-TO-THE-AI-ASSISTANT" in logs
+    assert kube.tails[0] == col.LOG_TAIL > 100
+
+
+def test_a_window_over_the_byte_limit_is_read_again_newest_first():
+    # kubectl --limit-bytes keeps the OLDEST part of the window (checked
+    # live): when it is hit, the newest lines may be missing. Read again,
+    # fewer lines, and say so.
+    from oncall.kube import LOG_BYTES
+
+    def answer(tail):
+        return "x" * LOG_BYTES if tail > 100 else "the newest line\n"
+
+    pods = [pod("web-1")]
+    labels = {"alertname": "PodRestartingOften", "namespace": "statusbr",
+              "pod": "web-1", "container": "web"}  # fmt: skip
+    kube = FakeKube(pods=pods, logs=answer)
+    bundle = run(
+        "PodRestartingOften", kube=kube, web=FakeWeb(alerts=[{"labels": labels}])
+    )
+    logs = section(bundle, "Logs: statusbr/web-1 (web)")
+    assert "the newest line" in logs
+    assert "only the newest 100 lines were read" in logs

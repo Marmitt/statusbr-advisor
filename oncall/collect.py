@@ -18,7 +18,7 @@ from urllib.parse import quote
 
 from oncall import describe
 from oncall.gitread import REVISION, Git
-from oncall.kube import NAME, NAMESPACES, Kube, Refused, Unavailable
+from oncall.kube import LOG_BYTES, NAME, NAMESPACES, Kube, Refused, Unavailable
 from oncall.redact import redact
 from oncall.web import ALERTMANAGER, PAGE, PROMETHEUS, REGISTRY, Web, base
 
@@ -36,7 +36,11 @@ POD_ALERTS = ("ContainerOOMKilled", "PodCannotStart", "PodRestartingOften")
 FORMAT = 1
 TOTAL = 32_000  # bytes of section text, about 8,000 tokens
 LINE = 1_000  # longer lines are shortened
-LOG_TAIL = 100
+# Lines read from the window before condensing and folding. 100 was under a
+# minute of a traceback flood (S19, live): fold first, then cut.
+LOG_TAIL = 1000
+FALLBACK_TAIL = 100  # when the window passes the byte limit
+TRACE_FRAMES = 3  # frames kept at the end of a Python traceback
 # The kubelet's answer when a restarted container's old logs are gone.
 LOGS_GONE = re.compile(r"unable to retrieve container logs for \S+\s*")
 EVENT_WINDOW = timedelta(hours=2)  # when the alert's start is unknown
@@ -100,6 +104,56 @@ def squeeze(text: str, keep_over: int = 3) -> str:
             out.append(
                 f"{line}   [seen {total[form]} times, numbers aside; last shown]"
             )
+    return "\n".join(out)
+
+
+def condense_tracebacks(text: str, keep: int = TRACE_FRAMES) -> str:
+    """Python tracebacks cut to their last frames and their error; identical
+    ones (numbers aside) shown once, at their last place, with a count. The
+    web's FastAPI traceback is about 70 lines of framework frames (S19)."""
+    lines = text.splitlines()
+    parts: list[tuple[str, list[str]]] = []  # ("", [line]) or (shape, block)
+    i = 0
+    while i < len(lines):
+        if not lines[i].startswith("Traceback (most recent call last):"):
+            parts.append(("", [lines[i]]))
+            i += 1
+            continue
+        j, frames = i + 1, []
+        while j < len(lines) and lines[j].startswith(" "):
+            if lines[j].startswith("  File "):
+                frames.append([lines[j]])
+            elif frames and lines[j].strip().strip("^~"):  # not a caret line
+                frames[-1].append(lines[j])
+            j += 1
+        error = []
+        if j < len(lines):
+            error.append(lines[j])
+            j += 1
+            while j < len(lines) and lines[j].startswith("\t"):
+                error.append(lines[j])
+                j += 1
+        block = [lines[i]]
+        if len(frames) > keep:
+            block.append(f"  [... {len(frames) - keep} earlier frames ...]")
+        block += [x for frame in frames[-keep:] for x in frame] + error
+        parts.append((re.sub(r"\d+", "#", "\n".join(block)), block))
+        i = j
+    total = Counter(shape for shape, _ in parts if shape)
+    seen: Counter = Counter()
+    out: list[str] = []
+    for shape, block in parts:
+        if not shape:
+            out += block
+            continue
+        seen[shape] += 1
+        if seen[shape] < total[shape]:
+            out.append("[same traceback as below]")
+            continue
+        if total[shape] > 1:
+            count = f"   [seen {total[shape]} times, numbers aside; last shown]"
+            block = [block[0] + count, *block[1:]]
+        out += block
     return "\n".join(out)
 
 
@@ -426,7 +480,8 @@ class Collector:
             if "waiting" not in state:
                 self.add(
                     f"Logs: {namespace}/{name} ({cname})",
-                    f"kubectl -n {namespace} logs {name} -c {cname} --tail={LOG_TAIL}",
+                    f"kubectl -n {namespace} logs {name} -c {cname} "
+                    f"--since-time={self.since} --tail={LOG_TAIL}",
                     cap,
                     lambda n=name, cn=cname: self._logs(
                         namespace, n, cn, tail=LOG_TAIL
@@ -436,7 +491,8 @@ class Collector:
             if last:
                 self.add(
                     f"Logs before the last restart: {namespace}/{name} ({cname})",
-                    f"kubectl -n {namespace} logs {name} -c {cname} --previous",
+                    f"kubectl -n {namespace} logs {name} -c {cname} --previous "
+                    f"--since-time={self.since} --tail={LOG_TAIL}",
                     cap,
                     lambda n=name, cn=cname: self._logs(
                         namespace, n, cn, previous=True, tail=LOG_TAIL
@@ -446,15 +502,28 @@ class Collector:
 
     def _logs(self, namespace, pod, container, **kw) -> str:
         # Same window as events: an earlier incident's errors, still in the
-        # last 100 lines of a pod that never restarted, are left out (S12).
-        text = self.kube.logs(namespace, pod, container, since=self.since_time, **kw)
+        # log of a pod that never restarted, are left out (S12).
+        def read(**more):
+            return self.kube.logs(
+                namespace, pod, container, since=self.since_time, **{**kw, **more}
+            )
+
+        text, note = read(), ""
+        if len(text.encode()) >= LOG_BYTES - 8:
+            # kubectl --limit-bytes keeps the OLDEST part of the window
+            # (checked live), so the newest lines may be missing: read again.
+            text = read(tail=FALLBACK_TAIL)
+            note = (
+                f"\n(the window was over {LOG_BYTES // 1000} KB: only the newest "
+                f"{FALLBACK_TAIL} lines were read)"
+            )
         if LOGS_GONE.fullmatch(text):
             # The kubelet's own sentence in place of the logs (S10, live):
             # not the program's words, so it must not read as them.
             raise Unavailable("the container runtime no longer has these logs")
         if not text.strip():
             return f"(no log lines since {self.since})"
-        return squeeze(text)
+        return squeeze(condense_tracebacks(text)) + note
 
     def logs_for(self, namespace: str, selector: str, cap: int, max_pods=2) -> None:
         try:
