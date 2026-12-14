@@ -1,0 +1,145 @@
+# The assistant's read-only identity (docs/decisions.md, decision 6).
+#
+# Applied by a person, by hand, never by Argo CD (its projects refuse RBAC
+# kinds, so nothing in Git can hand out permissions):
+#   kubectl --context k3d-statusbr apply -f deploy/rbac.yaml
+#
+# Verbs: get and list only. No watch: the collector takes a snapshot.
+# Never: secrets, configmaps, pods/exec, pods/attach, pods/portforward,
+# pods/proxy, nodes/proxy, services/proxy, serviceaccounts/token, any write.
+# tests/test_rbac_live.py tries each of those and expects a refusal.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: oncall
+  labels:
+    # Nothing runs here; if anything ever did, it would get the strictest rules.
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: oncall-reader
+  namespace: oncall
+# No pod uses this identity. Its tokens are issued one at a time, for one
+# hour, with `kubectl create token`.
+automountServiceAccountToken: false
+---
+# The rules, written once. A ClusterRole is only a list; what it grants, and
+# where, depends on how it is bound (below).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: oncall-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events", "services"]
+    verbs: ["get", "list"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "replicasets"]
+    verbs: ["get", "list"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies", "ingresses"]
+    verbs: ["get", "list"]
+---
+# Granted in three namespaces only: a RoleBinding limits a ClusterRole to the
+# binding's own namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: oncall-reader
+  namespace: statusbr
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: oncall-reader
+subjects:
+  - kind: ServiceAccount
+    name: oncall-reader
+    namespace: oncall
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: oncall-reader
+  namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: oncall-reader
+subjects:
+  - kind: ServiceAccount
+    name: oncall-reader
+    namespace: oncall
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: oncall-reader
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: oncall-reader
+subjects:
+  - kind: ServiceAccount
+    name: oncall-reader
+    namespace: oncall
+---
+# Argo CD's namespace holds its Git credentials and admin password in
+# Secrets: there, the reader may see its Applications (to learn the last
+# sync) and nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: oncall-reader-applications
+  namespace: argocd
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: oncall-reader-applications
+  namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: oncall-reader-applications
+subjects:
+  - kind: ServiceAccount
+    name: oncall-reader
+    namespace: oncall
+---
+# Nodes belong to no namespace, so reading them needs a cluster-wide binding.
+# It holds nodes only, and never nodes/proxy (which reaches the kubelet, and
+# through it can run commands in any pod on the node).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: oncall-reader-nodes
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: oncall-reader-nodes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: oncall-reader-nodes
+subjects:
+  - kind: ServiceAccount
+    name: oncall-reader
+    namespace: oncall

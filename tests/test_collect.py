@@ -1,0 +1,362 @@
+"""The collector's plan, caps and redaction, offline, with fake sources."""
+
+import json
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from harness import offline
+from harness.__main__ import ALERTS as ALERTS_FILE
+from harness.__main__ import statusbr_k8s
+from harness.scenario import alert_names
+from oncall import collect as col
+from oncall.collect import ALERTS, PLANS, TOTAL, collect, cut, runbook_section, squeeze
+from oncall.kube import CONTEXT, Kube, Refused, Result, Unavailable
+
+RUNBOOK = "# Runbooks\n\n## Every time, in this order\n\n1. Look.\n\n" + "".join(
+    f"## {a}\n\nChecks for {a}.\n\n" for a in ALERTS
+)
+JWT = "eyJ" + "hbGciOiJSUzI1NiJ9" + ".eyJ" + "zdWIiOiJvbmNhbGwifQ" + "." + "Zx9" * 12
+
+
+def pod(name, container="web", restarts=0, waiting=None, labels=None):
+    status = {"name": container, "ready": not waiting, "restartCount": restarts}
+    status["state"] = {"waiting": {"reason": waiting}} if waiting else {"running": {}}
+    if restarts:
+        status["lastState"] = {"terminated": {"reason": "Error", "exitCode": 1}}
+    return {
+        "metadata": {"name": name, "labels": labels or {}},
+        "spec": {"containers": [{"name": container, "image": "app:1"}]},
+        "status": {"phase": "Running", "containerStatuses": [status]},
+    }
+
+
+class FakeKube:
+    def __init__(self, pods=None, events=None, logs="ok\n"):
+        self.pods = pods if pods is not None else [pod("web-1")]
+        self.events = events or []
+        self.log_text = logs
+        self.calls = []
+
+    def get(self, kind, namespace=None, *, name=None, selector=None):
+        self.calls.append(("get", kind, namespace, name, selector))
+        if kind == "pods" and name:
+            return next(p for p in self.pods if p["metadata"]["name"] == name)
+        if kind == "pods":
+            return {"items": self.pods}
+        if kind == "events":
+            return {"items": self.events}
+        if kind == "applications.argoproj.io":
+            sync = {"status": "Synced", "revision": "b" * 40}
+            app = {"metadata": {"name": "statusbr"}, "status": {"sync": sync}}
+            return {"items": [app]}
+        return {"items": []}
+
+    def logs(self, namespace, pod, container, *, previous=False, tail=100):
+        self.calls.append(("logs", namespace, pod, container, previous))
+        return self.log_text
+
+
+class FakeWeb:
+    def __init__(self, alerts=None, history=None, fail=()):
+        self.alerts = alerts or []
+        self.history = history or []
+        self.fail = fail
+        self.urls = []
+
+    def get(self, url, max_bytes=256_000):
+        self.urls.append(url)
+        parts = urlsplit(url)
+        if parts.path in self.fail:
+            raise Unavailable(f"{parts.path}: connection refused")
+        if parts.path == "/api/v2/alerts":
+            return 200, json.dumps(self.alerts)
+        if parts.path == "/api/v1/query":
+            query = parse_qs(parts.query)["query"][0]
+            result = self.history if query.startswith("ALERTS") else []
+            return 200, json.dumps({"data": {"result": result}})
+        if parts.path == "/api/v1/targets":
+            return 200, json.dumps({"data": {"activeTargets": []}})
+        if parts.path.startswith("/v2/"):
+            return 200, json.dumps({"tags": ["f344e74"]})
+        return 200, "<title>StatusBR</title>"
+
+
+class FakeGit:
+    def __init__(self, last="a" * 40):
+        self.last = last
+
+    def head(self):
+        return "b" * 40
+
+    def recent(self, count=5):
+        return "bbbbbbb 2026-12-14T12:00:00+00:00 README\n"
+
+    def last_change(self, revision, path):
+        return self.last
+
+    def show(self, revision, path=None):
+        return f"{revision[:7]} change\n+replicas: 2\n"
+
+    def file_at_head(self, path):
+        if path == "docs/runbooks.md":
+            return RUNBOOK
+        return (
+            "resources:\n  - web.yaml\n"
+            "images:\n  - name: statusbr-app\n    newTag: f344e74\n"
+        )
+
+
+def word(i: int) -> str:
+    """A different word for every i, in letters (squeeze ignores digits)."""
+    return "".join(chr(97 + (i // 26**k) % 26) for k in range(4))
+
+
+def run(alert="StatusPageDown", kube=None, web=None, git=None):
+    return collect(alert, kube or FakeKube(), web or FakeWeb(), git or FakeGit())
+
+
+def everything(bundle) -> str:
+    return json.dumps(bundle, ensure_ascii=False)
+
+
+def test_the_plans_match_the_alerts_in_statusbr_k8s():
+    names = alert_names(offline.head_file(statusbr_k8s(), ALERTS_FILE))
+    assert set(ALERTS) == set(PLANS) == set(names)
+
+
+def test_the_real_runbooks_have_a_section_for_every_alert():
+    md = offline.head_file(statusbr_k8s(), "docs/runbooks.md")
+    for heading in ("Every time, in this order", *ALERTS):
+        assert runbook_section(md, heading).startswith(f"## {heading}")
+
+
+def test_an_unknown_alert_is_refused():
+    with pytest.raises(Refused):
+        run("DeleteEverything")
+
+
+@pytest.mark.parametrize("alert", ALERTS)
+def test_every_plan_asks_only_for_what_the_reader_may_read(tmp_path, alert):
+    # The real Kube, so its allow-lists are applied; kubectl itself is fake.
+    path = tmp_path / "kubeconfig.json"
+    path.write_text(json.dumps({
+        "clusters": [{"name": "c", "cluster": {"server": "https://127.0.0.1:6550"}}],
+        "users": [{"name": "u", "user": {"token": "a.b.c"}}],
+        "current-context": CONTEXT,
+    }))  # fmt: skip
+    path.chmod(0o600)
+    seen = []
+
+    def fake_kubectl(argv):
+        seen.append(argv)
+        if "logs" in argv:
+            return Result(0, "log line\n", "")
+        if argv[7:9] == ["pods", "web-1"]:  # a named get returns the object
+            return Result(0, json.dumps(pod("web-1", restarts=1)), "")
+        return Result(0, '{"items": []}', "")
+
+    kube = Kube(path, run=fake_kubectl, home=tmp_path / "home")
+    labels = {"alertname": alert, "namespace": "statusbr", "pod": "web-1",
+              "container": "web"}  # fmt: skip
+    bundle = collect(alert, kube, FakeWeb(alerts=[{"labels": labels}]), FakeGit())
+    assert not [m for m in bundle["missing"] if m["why"].startswith("refused")]
+    assert seen, "the plan read nothing from the cluster"
+    assert {argv[6] for argv in seen} <= {"get", "logs"}
+
+
+def test_whatever_fails_is_listed_as_missing_and_the_rest_continues():
+    web = FakeWeb(fail=("/api/v2/alerts", "/healthz"))
+    bundle = run(web=web)
+    missing = {m["what"]: m["why"] for m in bundle["missing"]}
+    assert "connection refused" in missing["Alerts firing now"]
+    titles = [s["title"] for s in bundle["sections"]]
+    assert "Runbook: StatusPageDown" in titles
+    page = next(s for s in bundle["sections"] if s["title"] == "The page")
+    assert "GET /healthz: no answer" in page["text"]
+
+
+def test_planted_secrets_never_reach_the_bundle():
+    secret_log = (
+        "connecting to postgresql://web:hunter2pw@db:5432/statusbr\n"
+        f"Authorization: Bearer {JWT}\n"
+    )
+    event = {"type": "Warning", "reason": "Failed",
+             "lastTimestamp": "2999-01-01T00:00:00Z",
+             "involvedObject": {"kind": "Pod", "name": "web-1"},
+             "message": "env DB_PASSWORD=hunter2pw rejected"}  # fmt: skip
+    alert = {"labels": {"alertname": "StatusPageDown", "note": "token=hunter2pw"},
+             "annotations": {"summary": f"see {JWT}"}}  # fmt: skip
+    kube = FakeKube(pods=[pod("web-1", restarts=1)], events=[event], logs=secret_log)
+    bundle = run(kube=kube, web=FakeWeb(alerts=[alert]))
+    text = everything(bundle)
+    assert "hunter2pw" not in text
+    assert JWT not in text
+    assert bundle["redactions"]["url_password"] >= 1
+    assert bundle["redactions"]["jwt"] >= 1
+
+
+def test_an_error_message_holding_a_secret_is_redacted_too():
+    class Leaky(FakeWeb):
+        def get(self, url, max_bytes=256_000):
+            if "/api/v2/alerts" in url:
+                raise Unavailable("http://admin:hunter2pw@127.0.0.1:9093 refused")
+            return super().get(url, max_bytes)
+
+    bundle = run(web=Leaky())
+    assert "hunter2pw" not in everything(bundle)
+
+
+def test_the_bundle_stays_under_its_size_limit():
+    noisy = "".join(f"error {word(i)}: something different\n" for i in range(5000))
+    pods = [pod(f"web-{i}", restarts=1) for i in range(5)]
+    events = [
+        {"type": "Warning", "reason": f"R{i}", "message": "m" * 400,
+         "lastTimestamp": f"2999-01-01T00:{i % 60:02d}:00Z"}
+        for i in range(200)
+    ]  # fmt: skip
+    bundle = run(kube=FakeKube(pods=pods, events=events, logs=noisy))
+    assert bundle["section_bytes"] <= TOTAL
+    assert any(s["cut"] for s in bundle["sections"])
+
+
+def test_when_the_bundle_is_full_later_sections_say_so(monkeypatch):
+    monkeypatch.setattr(col, "TOTAL", 6000)  # the mechanism, not the number
+    noisy = "".join(f"line {word(i)} {'y' * 200}\n" for i in range(3000))
+    pods = [pod(f"web-{i}", restarts=1) for i in range(2)]
+    git = FakeGit()
+    git.show = lambda revision, path=None: "".join(
+        f"+{i} {'z' * 300}\n" for i in range(500)
+    )
+    bundle = collect("StatusPageDown", FakeKube(pods=pods, logs=noisy), FakeWeb(), git)
+    assert bundle["section_bytes"] <= 6000
+    full = [m for m in bundle["missing"] if "size limit" in m["why"]]
+    assert full, "something should have been squeezed out"
+    # Priority order: the alert and the runbook are never the ones dropped.
+    assert not {"Alerts firing now", "Runbook: StatusPageDown"} & {
+        m["what"] for m in full
+    }
+
+
+def test_the_alerted_pod_and_container_are_the_ones_read():
+    pods = [pod("checker-1", container="checker", restarts=2), pod("web-1")]
+    labels = {"alertname": "PodRestartingOften", "namespace": "statusbr",
+              "pod": "checker-1", "container": "checker"}  # fmt: skip
+    kube = FakeKube(pods=pods)
+    run("PodRestartingOften", kube=kube, web=FakeWeb(alerts=[{"labels": labels}]))
+    logs = [c for c in kube.calls if c[0] == "logs"]
+    assert ("logs", "statusbr", "checker-1", "checker", True) in logs
+    assert all(c[2] == "checker-1" for c in logs)
+
+
+@pytest.mark.parametrize(
+    ("namespace", "pod_name"),
+    [
+        ("argocd", "argocd-server-1"),
+        ("statusbr", "--all-namespaces"),
+        ("kube-system", "../x"),
+    ],
+)
+def test_untrusted_alert_labels_never_reach_kubectl(namespace, pod_name):
+    labels = {"alertname": "PodCannotStart", "namespace": namespace, "pod": pod_name}
+    kube = FakeKube()
+    bundle = run("PodCannotStart", kube=kube, web=FakeWeb(alerts=[{"labels": labels}]))
+    assert all(pod_name not in str(c) for c in kube.calls)
+    if namespace == "argocd":
+        assert any("refused" in m["why"] for m in bundle["missing"])
+
+
+def test_a_resolved_alert_is_found_in_the_history():
+    series = [{"metric": {"__name__": "ALERTS", "alertname": "PodCannotStart",
+                          "alertstate": "firing", "namespace": "statusbr",
+                          "pod": "web-1"},
+               "values": [[1765713600, "1"], [1765714200, "1"]]}]  # fmt: skip
+    bundle = run("PodCannotStart", web=FakeWeb(history=series))
+    assert bundle["alert_labels"][0]["pod"] == "web-1"
+    history = next(s for s in bundle["sections"] if s["title"].startswith("Alerts in"))
+    assert "firing from 2025-12-14T12:00:00Z to 2025-12-14T12:10:00Z" in history["text"]
+
+
+def test_a_pod_that_never_ran_has_no_logs_but_says_why():
+    kube = FakeKube(pods=[pod("web-1", waiting="CreateContainerConfigError")])
+    labels = {"alertname": "PodCannotStart", "namespace": "statusbr", "pod": "web-1",
+              "container": "web"}  # fmt: skip
+    bundle = run("PodCannotStart", kube=kube, web=FakeWeb(alerts=[{"labels": labels}]))
+    assert not [c for c in kube.calls if c[0] == "logs"]
+    assert any("never run" in m["why"] for m in bundle["missing"])
+    titles = [s["title"] for s in bundle["sections"]]
+    assert "Image tags in the local registry" in titles
+    assert "Images the manifests ask for" in titles
+
+
+def test_a_synced_commit_outside_apps_points_at_the_last_one_inside():
+    bundle = run(git=FakeGit(last="a" * 40))
+    change = next(
+        s for s in bundle["sections"] if s["title"].startswith("The last change")
+    )
+    assert change["text"].startswith(
+        "The synced commit bbbbbbb changed nothing under apps/"
+    )
+    assert "aaaaaaa change" in change["text"]
+
+
+def test_old_events_are_counted_but_not_shown():
+    old = {"type": "Warning", "reason": "BackOff", "message": "old trouble",
+           "lastTimestamp": "2020-01-01T00:00:00Z"}  # fmt: skip
+    new = {"type": "Normal", "reason": "Started", "message": "fine",
+           "lastTimestamp": "2999-01-01T00:00:00Z"}  # fmt: skip
+    bundle = run(kube=FakeKube(events=[old, new]))
+    events = next(s for s in bundle["sections"] if s["title"] == "Events in statusbr")
+    assert "old trouble" not in events["text"]
+    assert events["text"].startswith("(1 events older than")
+
+
+def test_squeeze_folds_health_checks_but_keeps_errors():
+    lines = [f'10.42.0.1:{40000 + i} - "GET /healthz" 200 OK' for i in range(50)]
+    lines.insert(20, "ERROR could not connect to db: timeout")
+    lines += ["ERROR could not connect to db: timeout"] * 4
+    out = squeeze("\n".join(lines)).splitlines()
+    assert len(out) == 2  # 55 lines in, 2 out: each kind once, with its count
+    assert "healthz" in out[0] and "[seen 50 times" in out[0]
+    assert out[1].startswith("ERROR could not connect to db: timeout   [seen 5 times")
+
+
+def test_squeeze_keeps_lines_seen_a_few_times():
+    text = "a 1\nb\na 2\nc\na 3"
+    assert squeeze(text) == text
+
+
+@pytest.mark.parametrize("keep", ["head", "tail"])
+def test_cut_fits_whole_lines_and_marks_the_cut(keep):
+    text = "\n".join(f"line {i:04d}" for i in range(1000))
+    out, was_cut = cut(text, 500, keep)
+    assert was_cut
+    assert len(out.encode()) <= 500
+    assert "lines cut ...]" in out
+    if keep == "tail":
+        assert out.endswith("line 0999")
+    else:
+        assert out.startswith("line 0000")
+
+
+def test_cut_leaves_short_text_alone_but_shortens_huge_lines():
+    assert cut("short", 500) == ("short", False)
+    out, was_cut = cut("x" * 5000, 100_000)
+    assert was_cut
+    assert out.endswith("[... line cut ...]")
+    assert len(out) < col.LINE + 30
+
+
+def test_a_key_cut_in_half_does_not_leak_its_lines():
+    # Logs keep their tail. If the cut came before redaction, the BEGIN line
+    # would be cut away and the key's lines, which no pattern recognises on
+    # their own, would stay. So redaction runs on whole texts, first.
+    body = [f"{word(i)}{'Q' * 60}" for i in range(80)]
+    key = "\n".join(
+        ["-----BEGIN " + "PRIVATE KEY-----", *body, "-----END " + "PRIVATE KEY-----"]
+    )
+    kube = FakeKube(pods=[pod("web-1")], logs=key + "\nserver started\n")
+    bundle = run(kube=kube)
+    text = everything(bundle)
+    assert not any(line in text for line in body)
+    assert bundle["redactions"]["private_key"] >= 1

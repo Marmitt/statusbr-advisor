@@ -1,11 +1,13 @@
-"""python -m harness list | check | break SNN [--live] | restore [--live]"""
+"""python -m harness list | check | break SNN [--live] | restore [--live]
+| collect ALERT
+"""
 
 import argparse
 import os
 import sys
 from pathlib import Path
 
-from harness import live, offline, scenario
+from harness import collect, live, offline, scenario
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = ROOT / "scenarios"
@@ -87,6 +89,10 @@ def cmd_restore(args) -> int:
     return 0
 
 
+def cmd_collect(args) -> int:
+    return collect.collect(args.alert, ROOT)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m harness", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -103,6 +109,11 @@ def main(argv=None) -> int:
     )
     res.add_argument("--live", action="store_true")
     res.set_defaults(run=cmd_restore)
+    col = sub.add_parser(
+        "collect", help="save an evidence bundle, as the read-only identity"
+    )
+    col.add_argument("alert")
+    col.set_defaults(run=cmd_collect)
     args = parser.parse_args(argv)
     try:
         return args.run(args)
