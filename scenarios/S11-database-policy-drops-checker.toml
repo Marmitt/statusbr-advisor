@@ -4,7 +4,7 @@ source = "A close cousin of the statusbr-k8s network policy postmortem, seen onl
 alert = "ResultsStale"
 expected_alerts = ["ResultsStale"]
 wait_minutes = 17
-live_notes = "The page keeps working (the web is still allowed): only the results stop. Check at the live run what the checker logs (refused or timeout)."
+live_notes = "Measured 14 Dec 2026 (UTC): break 16:21:56, ResultsStale 16:35:27 (13 min 31 s). The page keeps working (the web is still allowed): only the results stop. The checker logs 'Connection refused' to port 5432, not a timeout: k3s's kube-router rejects blocked connections."
 
 [[steps]]
 action = "commit"
