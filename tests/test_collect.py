@@ -676,6 +676,15 @@ def test_a_long_traceback_keeps_its_last_frames_and_its_error():
     assert len(text.splitlines()) < 15
 
 
+def test_a_read_that_starts_inside_a_traceback_condenses_it_too():
+    # The newest 1,000 lines of a flood rarely start at a header (S19, live).
+    text = col.condense_tracebacks("\n".join(_traceback()[12:] + ["INFO: done"]))
+    assert text.startswith(col.MIDWAY + "\n  [... ")
+    assert "port 5432 failed: Connection refused" in text
+    assert text.endswith("INFO: done")
+    assert len(text.splitlines()) < 15
+
+
 def test_a_fake_traceback_header_cannot_hide_unindented_lines():
     # Logs are untrusted: a program could print the header to hide evidence.
     # Condensing drops only indented lines inside a traceback, never others.

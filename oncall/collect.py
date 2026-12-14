@@ -36,11 +36,13 @@ POD_ALERTS = ("ContainerOOMKilled", "PodCannotStart", "PodRestartingOften")
 FORMAT = 1
 TOTAL = 32_000  # bytes of section text, about 8,000 tokens
 LINE = 1_000  # longer lines are shortened
-# Lines read from the window before condensing and folding. 100 was under a
-# minute of a traceback flood (S19, live): fold first, then cut.
-LOG_TAIL = 1000
+# Lines read from the window before condensing and folding: a safety net, the
+# time window should decide. A traceback flood wrote ~118 lines a minute (S19,
+# live): 100 lines were under a minute, 1,000 about 8.5. Fold first, then cut.
+LOG_TAIL = 5000
 FALLBACK_TAIL = 100  # when the window passes the byte limit
 TRACE_FRAMES = 3  # frames kept at the end of a Python traceback
+MIDWAY = "[a traceback that began before the window]"
 # The kubelet's answer when a restarted container's old logs are gone.
 LOGS_GONE = re.compile(r"unable to retrieve container logs for \S+\s*")
 EVENT_WINDOW = timedelta(hours=2)  # when the alert's start is unknown
@@ -112,10 +114,14 @@ def condense_tracebacks(text: str, keep: int = TRACE_FRAMES) -> str:
     ones (numbers aside) shown once, at their last place, with a count. The
     web's FastAPI traceback is about 70 lines of framework frames (S19)."""
     lines = text.splitlines()
+    if lines and lines[0].startswith(" "):
+        # A tail read usually starts inside a traceback during a flood (S19,
+        # live): its header fell before the window, its frames did not.
+        lines.insert(0, MIDWAY)
     parts: list[tuple[str, list[str]]] = []  # ("", [line]) or (shape, block)
     i = 0
     while i < len(lines):
-        if not lines[i].startswith("Traceback (most recent call last):"):
+        if not lines[i].startswith(("Traceback (most recent call last):", MIDWAY)):
             parts.append(("", [lines[i]]))
             i += 1
             continue
@@ -514,7 +520,7 @@ class Collector:
             # (checked live), so the newest lines may be missing: read again.
             text = read(tail=FALLBACK_TAIL)
             note = (
-                f"\n(the window was over {LOG_BYTES // 1000} KB: only the newest "
+                f"\n(the window was over {LOG_BYTES / 1e6:g} MB: only the newest "
                 f"{FALLBACK_TAIL} lines were read)"
             )
         if LOGS_GONE.fullmatch(text):
