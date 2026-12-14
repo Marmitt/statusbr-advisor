@@ -300,7 +300,7 @@ class Collector:
                 percent = "?"
             out.append(
                 f"{job} probe {where}, last {window}: succeeded {percent} of the "
-                f"time, changed state {flips_by.get(where, '?')} times"
+                f"time, state changes: {flips_by.get(where, '?')}"
             )
         return "\n".join(out)
 

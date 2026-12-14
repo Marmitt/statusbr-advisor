@@ -453,7 +453,7 @@ def test_an_outage_that_comes_and_goes_shows_in_the_probe_history():
     )
     probes = section(run("StatusPageDown", web=web), "Probes")
     assert "succeeded 60% of the time" in probes
-    assert "changed state 7 times" in probes
+    assert "state changes: 7" in probes
 
 
 def test_the_dns_plan_has_probe_history_too_and_says_when_there_is_none():
