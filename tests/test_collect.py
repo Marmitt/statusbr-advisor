@@ -12,6 +12,7 @@ from harness.__main__ import statusbr_k8s
 from harness.scenario import alert_names
 from oncall import collect as col
 from oncall.collect import ALERTS, PLANS, TOTAL, collect, cut, runbook_section, squeeze
+from oncall.gitread import _hash
 from oncall.kube import CONTEXT, Kube, Refused, Result, Unavailable
 
 RUNBOOK = "# Runbooks\n\n## Every time, in this order\n\n1. Look.\n\n" + "".join(
@@ -33,10 +34,13 @@ def pod(name, container="web", restarts=0, waiting=None, labels=None):
 
 
 class FakeKube:
-    def __init__(self, pods=None, events=None, logs="ok\n"):
+    def __init__(self, pods=None, events=None, logs="ok\n", revision="b" * 40,
+                 deployments=None):  # fmt: skip
         self.pods = pods if pods is not None else [pod("web-1")]
         self.events = events or []
         self.log_text = logs
+        self.revision = revision
+        self.deployments = deployments or {}
         self.calls = []
 
     def get(self, kind, namespace=None, *, name=None, selector=None):
@@ -47,8 +51,10 @@ class FakeKube:
             return {"items": self.pods}
         if kind == "events":
             return {"items": self.events}
+        if kind == "deployments":
+            return {"items": self.deployments.get(namespace, [])}
         if kind == "applications.argoproj.io":
-            sync = {"status": "Synced", "revision": "b" * 40}
+            sync = {"status": "Synced", "revision": self.revision}
             app = {"metadata": {"name": "statusbr"}, "status": {"sync": sync}}
             return {"items": [app]}
         return {"items": []}
@@ -99,6 +105,7 @@ class FakeGit:
         return "bbbbbbb 2026-12-14T12:00:00+00:00 README\n"
 
     def last_change(self, revision, path):
+        _hash(revision)  # the real Git refuses anything but a hash
         return self.last
 
     def show(self, revision, path=None):
@@ -606,3 +613,32 @@ def test_a_full_events_section_drops_the_oldest_not_the_newest():
     assert up in events["text"]
     assert "oldest dropped to fit" in events["text"]
     assert not events["cut"]
+
+
+def test_when_argo_cd_names_a_branch_the_newest_change_on_main_is_shown():
+    # S18, live: with DNS down, Argo CD could not compare and reported its
+    # revision as "main". The collector rightly refused to hand that to git,
+    # but the diff was lost. Now: say so, and show the newest change on main.
+    bundle = run(kube=FakeKube(revision="main"))
+    change = section(bundle, "The last change Argo CD applied")
+    assert change.startswith("Argo CD reports revision 'main', not a commit")
+    assert "aaaaaaa change" in change
+    assert not [m for m in bundle["missing"] if m["what"].startswith("The last")]
+
+
+def _deployment(name, replicas, ready):
+    container = {"name": name, "image": f"{name}:1"}
+    return {"metadata": {"name": name}, "spec": {"replicas": replicas,
+            "template": {"spec": {"containers": [container]}}},
+            "status": {"readyReplicas": ready}}  # fmt: skip
+
+
+def test_the_page_plan_checks_coredns_as_its_runbook_suggests():
+    # S18, live: the page failed because CoreDNS was scaled to 0, but the
+    # page bundle never looked at kube-system. The runbook lists the DNS
+    # postmortem under StatusPageDown, so one line about CoreDNS belongs.
+    kube = FakeKube(deployments={"kube-system": [
+        _deployment("coredns", 0, 0), _deployment("traefik", 1, 1)]})  # fmt: skip
+    dns = section(run("StatusPageDown", kube=kube), "Cluster DNS (CoreDNS)")
+    assert dns.startswith("Deployment coredns: wants 0, ready 0")
+    assert "traefik" not in dns

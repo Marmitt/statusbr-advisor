@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 from oncall import describe
-from oncall.gitread import Git
+from oncall.gitread import REVISION, Git
 from oncall.kube import NAME, NAMESPACES, Kube, Refused, Unavailable
 from oncall.redact import redact
 from oncall.web import ALERTMANAGER, PAGE, PROMETHEUS, REGISTRY, Web, base
@@ -257,18 +257,35 @@ class Collector:
     def synced_commit(self) -> str:
         """The newest commit, up to the synced one, that changed apps/: the
         only folder Argo CD applies. A README commit cannot break a pod."""
-        if not self.revision:
+        revision, note = self.revision, ""
+        if revision and not REVISION.match(revision):
+            # Argo CD names a branch when it cannot compare (S18, live: DNS
+            # was down). Untrusted text: shown quoted, never given to git.
+            note = (
+                f"Argo CD reports revision {revision[:40]!r}, not a commit: it "
+                "could not compare (see its condition). The newest change under "
+                "apps/ on main:\n"
+            )
+            revision = self.git.head()
+        if not revision:
             raise Unavailable("Argo CD reported no synced revision")
-        last = self.git.last_change(self.revision, "apps")
+        last = self.git.last_change(revision, "apps")
         if not last:
             raise Unavailable("no commit up to the synced one changed apps/")
-        note = ""
-        if last != self.revision:
+        if last != revision and not note:
             note = (
-                f"The synced commit {self.revision[:7]} changed nothing under apps/; "
+                f"The synced commit {revision[:7]} changed nothing under apps/; "
                 f"the newest commit that did is {last[:7]}:\n"
             )
         return note + self.git.show(last, path="apps")
+
+    def coredns(self) -> str:
+        found = [
+            {"kind": "Deployment", **d}
+            for d in self.items("deployments", "kube-system")
+            if d["metadata"]["name"] == "coredns"
+        ]
+        return describe.workloads(found) if found else "no coredns Deployment found"
 
     def page(self) -> str:
         out = []
@@ -570,6 +587,14 @@ def _status_page_down(c: Collector) -> None:
             + "\n"
             + c.probe_history("page")
         ),
+    )
+    # The runbook lists the DNS postmortem under this alert (S18, live: the
+    # page failed because CoreDNS was at 0, and this plan never looked).
+    c.add(
+        "Cluster DNS (CoreDNS)",
+        "kubectl -n kube-system get deployment coredns",
+        400,
+        c.coredns,
     )
     c.logs_for("statusbr", "app.kubernetes.io/name=web", 3000)
 
