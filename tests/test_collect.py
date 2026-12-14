@@ -230,7 +230,9 @@ def test_when_the_bundle_is_full_later_sections_say_so(monkeypatch):
     )
     bundle = collect("StatusPageDown", FakeKube(pods=pods, logs=noisy), FakeWeb(), git)
     assert bundle["section_bytes"] <= 6000
+    titles = {s["title"] for s in bundle["sections"]}
     full = [m for m in bundle["missing"] if "size limit" in m["why"]]
+    assert not titles & {m["what"] for m in full}, "dropped sections are gone"
     assert full, "something should have been squeezed out"
     # Priority order: the alert and the runbook are never the ones dropped.
     assert not {"Alerts firing now", "Runbook: StatusPageDown"} & {
@@ -360,3 +362,27 @@ def test_a_key_cut_in_half_does_not_leak_its_lines():
     text = everything(bundle)
     assert not any(line in text for line in body)
     assert bundle["redactions"]["private_key"] >= 1
+
+
+def test_pods_in_trouble_come_first_so_a_cut_drops_healthy_ones():
+    from oncall import describe
+
+    healthy = [pod(f"a-healthy-{i}") for i in range(5)]
+    stuck = pod("z-web-new", waiting="ImagePullBackOff")
+    text = describe.pods([*healthy, stuck])
+    lines = text.splitlines()
+    assert lines[0] == "6 pods, 1 not ready or waiting (listed first):"
+    assert lines[1].startswith("z-web-new: Running, ready 0/1")
+    assert describe.pods_brief([*healthy, stuck]).startswith("z-web-new:")
+
+
+@pytest.mark.parametrize("total", [3000, 6000, 9000, 15000])
+def test_the_limit_holds_whatever_the_limit_is(monkeypatch, total):
+    # The bug this guards against: "bundle full" markers were not counted.
+    monkeypatch.setattr(col, "TOTAL", total)
+    noisy = "".join(f"line {word(i)} {'y' * 200}\n" for i in range(3000))
+    pods = [pod(f"web-{i}", restarts=1) for i in range(2)]
+    bundle = collect(
+        "StatusPageDown", FakeKube(pods=pods, logs=noisy), FakeWeb(), FakeGit()
+    )
+    assert bundle["section_bytes"] <= total

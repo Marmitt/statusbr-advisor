@@ -110,9 +110,32 @@ def _container(c: dict, st: dict, init: bool) -> list[str]:
     return lines
 
 
+def _in_trouble(pod: dict) -> bool:
+    """Not Running, terminating, a container not ready, or one waiting."""
+    status = pod.get("status", {})
+    if status.get("phase") not in ("Running", "Succeeded"):
+        return True
+    if pod["metadata"].get("deletionTimestamp"):
+        return True
+    every = (status.get("initContainerStatuses") or []) + (
+        status.get("containerStatuses") or []
+    )
+    current = status.get("containerStatuses") or []
+    return any("waiting" in (c.get("state") or {}) for c in every) or not all(
+        c.get("ready") for c in current
+    )
+
+
+def _troubled_first(items: list[dict]) -> tuple[list[dict], int]:
+    """Pods in trouble first, so a size cut drops healthy ones, not these."""
+    ordered = sorted(items, key=lambda p: (not _in_trouble(p), p["metadata"]["name"]))
+    return ordered, sum(1 for p in items if _in_trouble(p))
+
+
 def pods(items: list[dict]) -> str:
-    out = []
-    for pod in sorted(items, key=lambda p: p["metadata"]["name"]):
+    ordered, trouble = _troubled_first(items)
+    out = [f"{len(items)} pods, {trouble} not ready or waiting (listed first):"]
+    for pod in ordered:
         meta, spec, status = pod["metadata"], pod.get("spec", {}), pod.get("status", {})
         current = status.get("containerStatuses") or []
         ready = sum(1 for c in current if c.get("ready"))
@@ -136,7 +159,7 @@ def pods(items: list[dict]) -> str:
         by_name = {c["name"]: c for c in current}
         for c in spec.get("containers") or []:
             out += _container(c, by_name.get(c["name"], {}), init=False)
-    return "\n".join(out) or "no pods"
+    return "\n".join(out) if items else "no pods"
 
 
 def _when(e: dict) -> str:
@@ -349,9 +372,9 @@ def synced_revision(items: list[dict], app: str) -> str | None:
 
 
 def pods_brief(items: list[dict]) -> str:
-    """One line per pod, like `kubectl get pods -o wide`."""
+    """One line per pod, like `kubectl get pods -o wide`, troubled first."""
     out = []
-    for pod in sorted(items, key=lambda p: p["metadata"]["name"]):
+    for pod in _troubled_first(items)[0]:
         spec, status = pod.get("spec", {}), pod.get("status", {})
         current = status.get("containerStatuses") or []
         waiting = [

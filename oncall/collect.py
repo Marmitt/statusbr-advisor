@@ -393,15 +393,18 @@ class Collector:
         for s in self.sections:  # redact whole texts before any cut
             s.text, n = redact(s.text)
             found += n
-        remaining = TOTAL
+        remaining, kept = TOTAL, []
         for s in self.sections:
             limit = min(s.cap, remaining)
             if limit < 200:
-                s.text, s.cut = "[... cut: the bundle is full ...]", True
+                # Dropped whole, not replaced by a marker: markers would add
+                # bytes past the limit. The missing list says what went.
                 self.lack(s.title, "cut: the bundle reached its size limit")
-            else:
-                s.text, s.cut = cut(s.text, limit, s.keep)
+                continue
+            s.text, s.cut = cut(s.text, limit, s.keep)
             remaining -= size(s.text)
+            kept.append(s)
+        self.sections = kept
         result = {
             "format": FORMAT,
             "alert": alert,
