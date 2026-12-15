@@ -34,8 +34,18 @@ def docker_running() -> bool:
     return done.returncode == 0
 
 
-def request_body(system: str, user: str) -> dict:
-    """No tools, no tool choice: the model can only answer."""
+def code_sha256() -> str:
+    """One hash of the advisor's own source: the evaluation's answers must all
+    say the same one, as every bundle says collector commit 4aaaa66."""
+    h = hashlib.sha256()
+    for path in sorted(Path(__file__).parent.glob("*.py")):
+        h.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def request_body(system: str, user: str, schema: dict) -> dict:
+    """No tools, no tool choice: the model can only answer, in the schema's
+    grammar."""
     return {
         "messages": [
             {"role": "system", "content": system},
@@ -43,15 +53,17 @@ def request_body(system: str, user: str) -> dict:
         ],
         "response_format": {
             "type": "json_schema",
-            "json_schema": {"name": "answer", "schema": ans.SCHEMA, "strict": True},
+            "json_schema": {"name": "answer", "schema": schema, "strict": True},
         },
         **SETTINGS,
     }
 
 
-def ask(base: str, key: str, system: str, user: str, timeout: float = 900) -> dict:
+def ask(
+    base: str, key: str, system: str, user: str, schema: dict, timeout: float = 900
+) -> dict:
     """One chat request to the local server; JSON shape enforced."""
-    body = request_body(system, user)
+    body = request_body(system, user, schema)
     if not base.startswith(f"http://{server.HOST}:"):
         raise Refused(f"the model server must be local, not {base}")
     request = urllib.request.Request(  # noqa: S310  (checked just above)
@@ -75,17 +87,19 @@ def run(
         raise Refused("Docker is running: quit it first (8 GB: the model and the "
                       "cluster do not fit together, decision 3)")  # fmt: skip
     system, user, nonce = prompt.build(bundle)
+    schema = ans.schema_for(bundle)
     with running() as (base, key):
         started = time.monotonic()
-        reply = ask(base, key, system, user)
+        reply = ask(base, key, system, user, schema)
         seconds = round(time.monotonic() - started, 1)
     raw = reply["choices"][0]["message"].get("content") or ""
     parsed, problems = ans.parse(raw)
     if parsed is not None:
         problems = ans.validate(parsed, bundle)
     record = {
-        "format": 1,
+        "format": 2,
         "bundle": bundle_dir.name,
+        "advisor_sha256": code_sha256(),
         "asked_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "model": server.MODEL.name,
         "model_sha256": server.MODEL_SHA256,

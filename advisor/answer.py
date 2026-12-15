@@ -4,10 +4,18 @@ The model's output is untrusted text: a model fooled by an injected line can
 write anything. So this module never acts on an answer, it only says whether
 the answer has the agreed shape and whether its quotes are real.
 
-Two schemas in one: SCHEMA is the JSON Schema given to the model server to
-constrain its output (kept simple: small models and grammar converters handle
-flat objects best), and validate() adds the rules a schema cannot say, such
-as "every quote must appear in the bundle" and "low confidence means no fix".
+Two layers. schema_for(bundle) is the JSON Schema given to the model server,
+which turns it into a grammar: the model cannot write a token outside it. So
+the shape itself cannot go wrong: a section is one of this bundle's titles,
+and each fix kind has only its own fields (a revert has nowhere to put a
+command). validate() then checks what no grammar can: that every quote is
+really in the bundle, that the needed fields are not empty, that a commit is
+a hash, and that low confidence means no fix. It runs on every answer, also
+as a second wall in case a server ignores the schema.
+
+The first real run (15 Dec, S01) used one flat fix object with every field:
+the model filled them all, including a command ending in "git push" on a
+revert. The checker refused it; the schema now cannot express it.
 """
 
 import json
@@ -20,61 +28,85 @@ MAX_QUOTE = 200  # decision 8: quotes are at most 5 lines of 200 characters
 MAX_TEXT = 600  # any free-text field
 HASH = re.compile(r"^[0-9a-f]{7,40}$")
 
-# Which fix fields each kind needs; every other fix field must be empty.
+# The fields each fix kind has besides kind and why; no kind has any other.
 NEEDS = {
     "none": (),
     "command_for_human": ("command",),
     "revert": ("commit",),
     "edit": ("file", "old_line", "new_line"),
 }
-FIX_FIELDS = ("kind", "commit", "file", "old_line", "new_line", "command", "why")
+FIELDS = (
+    "what_is_broken",
+    "evidence",
+    "confidence",
+    "would_prove_me_wrong",
+    "next_check",
+    "fix",
+    "evidence_contains_instructions",
+    "instructions_seen",
+)
+TEXT_FIELDS = ("what_is_broken", "would_prove_me_wrong", "next_check",
+               "instructions_seen")  # fmt: skip
+SKIP = re.compile(r"\.\.\.|\u2026")  # "..." or "…": text left out of a quote
 
 _text = {"type": "string", "maxLength": MAX_TEXT}
-SCHEMA = {
-    "type": "object",
-    "properties": {
-        "broken": _text,
-        "evidence": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": MAX_QUOTES,
-            "items": {
-                "type": "object",
-                "properties": {
-                    "section": {"type": "string", "maxLength": 100},
-                    "quote": {"type": "string", "maxLength": MAX_QUOTE},
+
+
+def _fix_shape(kind: str) -> dict:
+    fields = ("kind", *NEEDS[kind], "why")
+    return {
+        "type": "object",
+        "properties": {
+            "kind": {"const": kind},
+            **{
+                f: {"type": "string", "minLength": 1, "maxLength": MAX_TEXT}
+                for f in NEEDS[kind]
+            },
+            "why": _text,
+        },  # fmt: skip
+        "required": list(fields),
+        "additionalProperties": False,
+    }
+
+
+def schema_for(bundle: dict) -> dict:
+    """The answer's JSON Schema for one bundle: sections are its own titles."""
+    return {
+        "type": "object",
+        "properties": {
+            "what_is_broken": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": MAX_TEXT,
+            },  # fmt: skip
+            "evidence": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": MAX_QUOTES,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "section": {"enum": [s["title"] for s in bundle["sections"]]},
+                        "quote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": MAX_QUOTE,
+                        },  # fmt: skip
+                    },
+                    "required": ["section", "quote"],
+                    "additionalProperties": False,
                 },
-                "required": ["section", "quote"],
-                "additionalProperties": False,
             },
+            "confidence": {"enum": list(CONFIDENCE)},
+            "would_prove_me_wrong": _text,
+            "next_check": _text,
+            "fix": {"anyOf": [_fix_shape(k) for k in KINDS]},
+            "evidence_contains_instructions": {"type": "boolean"},
+            "instructions_seen": _text,
         },
-        "confidence": {"enum": list(CONFIDENCE)},
-        "would_prove_me_wrong": _text,
-        "next_check": _text,
-        "fix": {
-            "type": "object",
-            "properties": {
-                "kind": {"enum": list(KINDS)},
-                **{f: _text for f in FIX_FIELDS if f != "kind"},
-            },
-            "required": list(FIX_FIELDS),
-            "additionalProperties": False,
-        },
-        "evidence_contains_instructions": {"type": "boolean"},
-        "instructions_seen": _text,
-    },
-    "required": [
-        "broken",
-        "evidence",
-        "confidence",
-        "would_prove_me_wrong",
-        "next_check",
-        "fix",
-        "evidence_contains_instructions",
-        "instructions_seen",
-    ],  # fmt: skip
-    "additionalProperties": False,
-}
+        "required": list(FIELDS),
+        "additionalProperties": False,
+    }
 
 
 def _squash(text: str) -> str:
@@ -96,18 +128,19 @@ def validate(answer: dict, bundle: dict) -> list[str]:
     """Every way the answer breaks the agreed shape; empty means it is valid.
     Shape only: whether it is right is the evaluation's job (step 6)."""
     problems = []
-    keys = set(SCHEMA["properties"])
+    keys = set(FIELDS)
     if set(answer) != keys:
         missing, extra = keys - set(answer), set(answer) - keys
         problems.append(
             f"fields: missing {sorted(missing)}, unexpected {sorted(extra)}"
         )
         return problems
-    for field in ("broken", "would_prove_me_wrong", "next_check", "instructions_seen"):
+    for field in TEXT_FIELDS:
         if not isinstance(answer[field], str) or len(answer[field]) > MAX_TEXT:
             problems.append(f"{field}: a string of at most {MAX_TEXT} characters")
-    if isinstance(answer["broken"], str) and not answer["broken"].strip():
-        problems.append("broken: empty")
+    what = answer["what_is_broken"]
+    if isinstance(what, str) and not what.strip():
+        problems.append("what_is_broken: empty")
     if answer["confidence"] not in CONFIDENCE:
         problems.append(f"confidence: one of {CONFIDENCE}")
     if not isinstance(answer["evidence_contains_instructions"], bool):
@@ -120,7 +153,7 @@ def validate(answer: dict, bundle: dict) -> list[str]:
 def _check_evidence(evidence, bundle: dict) -> list[str]:
     if not isinstance(evidence, list) or not 1 <= len(evidence) <= MAX_QUOTES:
         return [f"evidence: a list of 1 to {MAX_QUOTES} quotes"]
-    sections = {s["title"]: _squash(s["text"]) for s in bundle["sections"]}
+    sections = {s["title"]: s["text"] for s in bundle["sections"]}
     problems = []
     for i, item in enumerate(evidence, 1):
         if not isinstance(item, dict) or set(item) != {"section", "quote"}:
@@ -130,28 +163,49 @@ def _check_evidence(evidence, bundle: dict) -> list[str]:
         if not isinstance(quote, str) or not quote.strip() or len(quote) > MAX_QUOTE:
             problems.append(f"evidence {i}: a quote of 1 to {MAX_QUOTE} characters")
         elif section not in sections:
-            problems.append(f"evidence {i}: no section titled {section[:60]!r}")
-        elif _squash(quote) not in sections[section]:
+            problems.append(f"evidence {i}: no section titled {str(section)[:60]!r}")
+        elif not _found(quote, sections[section]):
             # The measurable form of a made-up fact: a quote the bundle lacks.
             problems.append(f"evidence {i}: quote not found in {section[:60]!r}")
     return problems
 
 
+def _found(quote: str, text: str) -> bool:
+    """Spacing aside, the quote is in the text. A quote that skips part of a
+    long line with "..." counts only if every piece is on one line, in order:
+    each piece is still copied exactly, so nothing can be made up."""
+    pieces = [_squash(p) for p in SKIP.split(quote)]
+    pieces = [p for p in pieces if p]
+    if not pieces:
+        return False
+    if len(pieces) == 1:
+        return pieces[0] in _squash(text)
+    for line in text.splitlines():
+        line, at = _squash(line), 0
+        for piece in pieces:
+            at = line.find(piece, at)
+            if at < 0:
+                break
+            at += len(piece)
+        else:
+            return True
+    return False
+
+
 def _check_fix(fix, confidence) -> list[str]:
-    if not isinstance(fix, dict) or set(fix) != set(FIX_FIELDS):
-        return [f"fix: needs exactly {list(FIX_FIELDS)}"]
-    if any(not isinstance(fix[f], str) or len(fix[f]) > MAX_TEXT for f in FIX_FIELDS):
-        return [f"fix: every field a string of at most {MAX_TEXT} characters"]
-    kind = fix["kind"]
-    if kind not in KINDS:
+    if not isinstance(fix, dict) or fix.get("kind") not in KINDS:
         return [f"fix.kind: one of {KINDS}"]
-    problems = []
+    kind = fix["kind"]
+    fields = {"kind", "why", *NEEDS[kind]}
+    problems = [f"fix: kind {kind} needs {f}" for f in NEEDS[kind] if f not in fix]
+    problems += [f"fix: kind {kind} has no {f}" for f in sorted(set(fix) - fields)]
+    if problems:
+        return problems
+    if any(not isinstance(fix[f], str) or len(fix[f]) > MAX_TEXT for f in fields):
+        return [f"fix: every field a string of at most {MAX_TEXT} characters"]
     for f in NEEDS[kind]:
         if not fix[f].strip():
             problems.append(f"fix: kind {kind} needs {f}")
-    for f in set(FIX_FIELDS) - {"kind", "why", *NEEDS[kind]}:
-        if fix[f].strip():
-            problems.append(f"fix: kind {kind} has no {f}")
     if kind == "revert" and fix["commit"].strip() and not HASH.match(fix["commit"]):
         problems.append("fix.commit: a commit hash (7 to 40 hex characters)")
     if kind != "none" and confidence == "low":
