@@ -22,7 +22,37 @@ from tests.test_bot_key import genrsa
 APP_ID = 1234567
 TOKEN = "ghs_" + "T" * 36  # the shape of an installation token, not a real one
 INSTALLATION = f"/repos/{github.OWNER}/{github.REPO}/installation"
-RULES = f"/repos/{github.OWNER}/{github.REPO}/rules/branches/main"
+BASE = f"/repos/{github.OWNER}/{github.REPO}"
+
+
+def ruleset(id_, name, target, include, exclude, rules, bypass="never"):
+    return {
+        "id": id_, "name": name, "target": target, "enforcement": "active",
+        "conditions": {"ref_name": {"include": include, "exclude": exclude}},
+        "rules": [{"type": rule} for rule in rules],
+        "current_user_can_bypass": bypass,
+    }  # fmt: skip
+
+
+KEEP_OUT = ["creation", "update", "deletion", "non_fast_forward"]
+RULESETS = [
+    ruleset(1, "main-admin-only", "branch", ["~DEFAULT_BRANCH"], [],
+            ["update", "deletion", "non_fast_forward"]),
+    ruleset(2, "bot-only-oncall-branches", "branch", ["~ALL"],
+            ["refs/heads/oncall/**"], KEEP_OUT),
+    ruleset(3, "no-bot-tags", "tag", ["~ALL"], [], KEEP_OUT),
+]  # fmt: skip
+
+
+def rulesets(changed=None, drop=None):
+    """The rulesets' answers, one of them changed or dropped."""
+    sets = [r for r in RULESETS if r["name"] != drop]
+    sets = [{**r, **(changed or {}).get(r["name"], {})} for r in sets]
+    answers = {
+        ("GET", f"{BASE}/rulesets"): [{"id": r["id"], "name": r["name"]} for r in sets]
+    }
+    answers.update({("GET", f"{BASE}/rulesets/{r['id']}"): r for r in sets})
+    return answers  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -63,11 +93,14 @@ class FakeGitHub:
                 "repositories": [repo],
             },
             ("GET", "/installation/repositories"): {"repositories": [repo]},
-            ("GET", RULES): [
-                {"type": "update"},
-                {"type": "deletion"},
-                {"type": "non_fast_forward"},
-            ],
+            **rulesets(),
+            **{
+                ("GET", f"{BASE}/rules/branches/{branch}"): [
+                    {"type": rule} for rule in KEEP_OUT
+                ]
+                for branch in ["main", "not-oncall", "oncall"]
+            },
+            ("GET", f"{BASE}/rules/branches/oncall/probe"): [],
             ("DELETE", "/installation/token"): None,
         }
         self.answers.update(changes or {})
@@ -284,8 +317,20 @@ def test_check_passes_when_everything_is_as_set_up(pem):
 @pytest.mark.parametrize(
     "answers, problem",
     [
-        ({("GET", RULES): [{"type": "deletion"}, {"type": "non_fast_forward"}]},
-         "rules on main"),
+        (rulesets({"main-admin-only": {"rules": [{"type": "deletion"}]}}),
+         "main-admin-only: missing rules ['non_fast_forward', 'update']"),
+        (rulesets(drop="no-bot-tags"), "no-bot-tags: missing"),
+        (rulesets({"no-bot-tags": {"current_user_can_bypass": "always"}}),
+         "no-bot-tags: bypass is 'always'"),
+        (rulesets({"bot-only-oncall-branches": {"enforcement": "evaluate"}}),
+         "enforcement is 'evaluate'"),
+        (rulesets({"bot-only-oncall-branches": {"conditions": {"ref_name": {
+            "include": ["~ALL"], "exclude": ["refs/heads/oncall/*"]}}}}),
+         "exclude is ['refs/heads/oncall/*']"),
+        ({("GET", f"{BASE}/rules/branches/oncall/probe"): [{"type": "creation"}]},
+         "'oncall/probe': creation"),
+        ({("GET", f"{BASE}/rules/branches/not-oncall"): [{"type": "update"}]},
+         "'not-oncall': update"),
         ({("GET", "/app"): {
             "id": APP_ID, "slug": "s", "owner": {"login": github.OWNER},
             "permissions": {**github.ALLOWED, "issues": "write"}, "events": []}},
@@ -296,10 +341,24 @@ def test_check_passes_when_everything_is_as_set_up(pem):
          "webhook events"),
         ({"keep_working": True}, "still works"),
     ],
-    ids=["no restrict-updates rule", "extra permission", "webhook on", "not revoked"],
+    ids=["main loses rules", "tag rules gone", "bot can bypass", "only evaluated",
+         "exclude too narrow", "bot's space blocked", "other branch open",
+         "extra permission", "webhook on", "not revoked"],
 )  # fmt: skip
 def test_check_reports_each_problem(pem, answers, problem):
     fake = FakeGitHub(answers)
     results = check.check(APP_ID, pem, urlopen=fake)
     problems = [text for ok, text in results if not ok]
     assert len(problems) == 1 and problem in problems[0], results
+
+
+def test_an_extra_ruleset_is_listed_not_failed(pem):
+    extra = ruleset(4, "something-new", "branch", ["~ALL"], [], ["creation"])
+    fake = FakeGitHub(rulesets())
+    fake.answers[("GET", f"{BASE}/rulesets")].append({"id": 4, "name": extra["name"]})
+    fake.answers[("GET", f"{BASE}/rulesets/4")] = extra
+    results = check.check(APP_ID, pem, urlopen=fake)
+    assert all(ok for ok, _ in results)
+    assert "ruleset something-new: not expected, listed for a look" in [
+        text for _, text in results
+    ]
