@@ -31,6 +31,8 @@ def main(argv=None) -> int:
     print(f"  valid: {record['valid']}")
     for p in record["problems"]:
         print(f"  problem: {p}")
+    for d in record["dropped"]:
+        print(f"  quote {d['item']} dropped: {d['why']}")
     return 0 if record["valid"] else 1
 
 

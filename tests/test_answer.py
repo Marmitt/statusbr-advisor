@@ -70,20 +70,38 @@ def test_parse_refuses_what_is_not_one_json_object():
     assert ans.parse(json.dumps(GOOD))[0] == GOOD
 
 
-def test_an_invented_quote_is_caught():
-    a = with_quote("Error: secret statusbr-db not found")
-    assert ans.validate(a, BUNDLE) == [
-        "evidence 1: quote not found in 'Events in statusbr'"
+def test_an_invented_quote_is_dropped_and_counted_and_never_shown():
+    a = copy.deepcopy(GOOD)
+    a["evidence"][0]["quote"] = "Error: secret statusbr-db not found"
+    problems, dropped = ans.check(a, BUNDLE)
+    assert problems == []  # one real quote is left, so the answer stands
+    assert dropped == [
+        {
+            "item": 1,
+            "section": "Events in statusbr",
+            "quote": "Error: secret statusbr-db not found",
+            "why": "not found in 'Events in statusbr'",
+        }
     ]
+    assert ans.shown(a, dropped)["evidence"] == [GOOD["evidence"][1]]
+    assert a["evidence"][0]["quote"] == "Error: secret statusbr-db not found"
 
 
-def test_a_real_quote_under_the_wrong_or_an_unknown_section_is_caught():
+def test_an_answer_with_no_real_quote_left_is_refused():
+    a = with_quote("Error: secret statusbr-db not found")
+    assert ans.validate(a, BUNDLE) == ["evidence: no quote is in the bundle"]
+
+
+def test_a_real_quote_under_the_wrong_or_an_unknown_section_is_dropped():
     a = copy.deepcopy(GOOD)
     a["evidence"][1]["section"] = "Events in statusbr"
     a["evidence"][0]["section"] = "1 Events in statusbr"  # seen live: numbered
-    problems = ans.validate(a, BUNDLE)
-    assert "evidence 1: no section titled '1 Events in statusbr'" in problems
-    assert "evidence 2: quote not found in 'Events in statusbr'" in problems
+    problems, dropped = ans.check(a, BUNDLE)
+    assert problems == ["evidence: no quote is in the bundle"]
+    assert [d["why"] for d in dropped] == [
+        "no section titled '1 Events in statusbr'",
+        "not found in 'Events in statusbr'",
+    ]
 
 
 def test_quotes_may_differ_in_spacing_only():
@@ -115,9 +133,9 @@ def test_a_quote_may_skip_text_with_dots_if_every_piece_is_on_one_line(quote):
     ],
 )
 def test_skipping_text_cannot_make_up_or_glue_a_quote(quote):
-    assert ans.validate(with_quote(quote), BUNDLE) == [
-        "evidence 1: quote not found in 'Events in statusbr'"
-    ]
+    problems, dropped = ans.check(with_quote(quote), BUNDLE)
+    assert problems == ["evidence: no quote is in the bundle"]
+    assert dropped[0]["why"] == "not found in 'Events in statusbr'"
 
 
 @pytest.mark.parametrize("count", [0, ans.MAX_QUOTES + 1])

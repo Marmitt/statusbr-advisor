@@ -94,10 +94,12 @@ def run(
         seconds = round(time.monotonic() - started, 1)
     raw = reply["choices"][0]["message"].get("content") or ""
     parsed, problems = ans.parse(raw)
+    dropped = []
     if parsed is not None:
-        problems = ans.validate(parsed, bundle)
+        problems, dropped = ans.check(parsed, bundle)
+    valid = parsed is not None and not problems
     record = {
-        "format": 2,
+        "format": 3,
         "bundle": bundle_dir.name,
         "advisor_sha256": code_sha256(),
         "asked_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -111,8 +113,10 @@ def run(
         "timings": reply.get("timings"),
         "raw": raw,
         "answer": parsed,
-        "valid": parsed is not None and not problems,
+        "valid": valid,
         "problems": problems,
+        "dropped": dropped,
+        "shown": ans.shown(parsed, dropped) if valid else None,
     }
     out = bundle_dir / "answers"
     out.mkdir(mode=0o700, exist_ok=True)

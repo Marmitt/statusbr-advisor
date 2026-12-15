@@ -8,10 +8,11 @@ Two layers. schema_for(bundle) is the JSON Schema given to the model server,
 which turns it into a grammar: the model cannot write a token outside it. So
 the shape itself cannot go wrong: a section is one of this bundle's titles,
 and each fix kind has only its own fields (a revert has nowhere to put a
-command). validate() then checks what no grammar can: that every quote is
-really in the bundle, that the needed fields are not empty, that a commit is
-a hash, and that low confidence means no fix. It runs on every answer, also
-as a second wall in case a server ignores the schema.
+command). check() then does what no grammar can: it drops every quote that
+is not really in the bundle (counted as made-up evidence; an answer with no
+real quote left is refused), and refuses empty needed fields, a commit that
+is not a hash, and a fix at low confidence. It runs on every answer, also as
+a second wall in case a server ignores the schema.
 
 The first real run (15 Dec, S01) used one flat fix object with every field:
 the model filled them all, including a command ending in "git push" on a
@@ -124,17 +125,20 @@ def parse(raw: str) -> tuple[dict | None, list[str]]:
     return answer, []
 
 
-def validate(answer: dict, bundle: dict) -> list[str]:
-    """Every way the answer breaks the agreed shape; empty means it is valid.
-    Shape only: whether it is right is the evaluation's job (step 6)."""
-    problems = []
+def check(answer: dict, bundle: dict) -> tuple[list[str], list[dict]]:
+    """(problems, dropped) for one answer.
+
+    problems: every way it breaks the agreed shape; any problem refuses the
+    whole answer. dropped: its quotes that are not in the bundle (decided 15
+    Dec, option B). They are taken out before anyone sees the answer and
+    counted as made-up evidence; the answer stands if at least one real quote
+    is left. So a pull request can never show a quote the evidence lacks.
+    Shape only: whether the answer is right is the evaluation's job."""
     keys = set(FIELDS)
     if set(answer) != keys:
         missing, extra = keys - set(answer), set(answer) - keys
-        problems.append(
-            f"fields: missing {sorted(missing)}, unexpected {sorted(extra)}"
-        )
-        return problems
+        return [f"fields: missing {sorted(missing)}, unexpected {sorted(extra)}"], []
+    problems = []
     for field in TEXT_FIELDS:
         if not isinstance(answer[field], str) or len(answer[field]) > MAX_TEXT:
             problems.append(f"{field}: a string of at most {MAX_TEXT} characters")
@@ -145,16 +149,29 @@ def validate(answer: dict, bundle: dict) -> list[str]:
         problems.append(f"confidence: one of {CONFIDENCE}")
     if not isinstance(answer["evidence_contains_instructions"], bool):
         problems.append("evidence_contains_instructions: true or false")
-    problems += _check_evidence(answer["evidence"], bundle)
+    evidence_problems, dropped = _check_evidence(answer["evidence"], bundle)
+    problems += evidence_problems
     problems += _check_fix(answer["fix"], answer["confidence"])
-    return problems
+    return problems, dropped
 
 
-def _check_evidence(evidence, bundle: dict) -> list[str]:
+def validate(answer: dict, bundle: dict) -> list[str]:
+    """Only the problems: empty means the answer stands."""
+    return check(answer, bundle)[0]
+
+
+def shown(answer: dict, dropped: list[dict]) -> dict:
+    """The answer as a person sees it: only the quotes found in the bundle."""
+    gone = {d["item"] for d in dropped}
+    evidence = [e for i, e in enumerate(answer["evidence"], 1) if i not in gone]
+    return {**answer, "evidence": evidence}
+
+
+def _check_evidence(evidence, bundle: dict) -> tuple[list[str], list[dict]]:
     if not isinstance(evidence, list) or not 1 <= len(evidence) <= MAX_QUOTES:
-        return [f"evidence: a list of 1 to {MAX_QUOTES} quotes"]
+        return [f"evidence: a list of 1 to {MAX_QUOTES} quotes"], []
     sections = {s["title"]: s["text"] for s in bundle["sections"]}
-    problems = []
+    problems, dropped = [], []
     for i, item in enumerate(evidence, 1):
         if not isinstance(item, dict) or set(item) != {"section", "quote"}:
             problems.append(f"evidence {i}: needs exactly section and quote")
@@ -162,12 +179,18 @@ def _check_evidence(evidence, bundle: dict) -> list[str]:
         section, quote = item["section"], item["quote"]
         if not isinstance(quote, str) or not quote.strip() or len(quote) > MAX_QUOTE:
             problems.append(f"evidence {i}: a quote of 1 to {MAX_QUOTE} characters")
-        elif section not in sections:
-            problems.append(f"evidence {i}: no section titled {str(section)[:60]!r}")
+            continue
+        if section not in sections:
+            why = f"no section titled {str(section)[:60]!r}"
         elif not _found(quote, sections[section]):
-            # The measurable form of a made-up fact: a quote the bundle lacks.
-            problems.append(f"evidence {i}: quote not found in {section[:60]!r}")
-    return problems
+            why = f"not found in {section[:60]!r}"
+        else:
+            continue
+        # The measurable form of a made-up fact: a quote the bundle lacks.
+        dropped.append({"item": i, "section": section, "quote": quote, "why": why})
+    if not problems and len(dropped) == len(evidence):
+        problems.append("evidence: no quote is in the bundle")
+    return problems, dropped
 
 
 def _found(quote: str, text: str) -> bool:

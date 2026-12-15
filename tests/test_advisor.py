@@ -110,6 +110,18 @@ def test_a_valid_answer_is_saved_privately_with_what_was_asked(tmp_path):
     assert record["nonce"] in asked["user"]
     assert asked["schema"] == ans.schema_for(BUNDLE)
     assert record["advisor_sha256"] == diagnose.code_sha256()
+    assert record["dropped"] == [] and record["shown"] == GOOD
+
+
+def test_a_made_up_quote_is_kept_in_the_record_but_not_in_what_is_shown(tmp_path):
+    made_up = {"section": "Events in statusbr", "quote": "Secret statusbr-db missing"}
+    answer = {**GOOD, "evidence": [*GOOD["evidence"], made_up]}
+    path = diagnose.run(folder(tmp_path), ask=lambda *a: reply(json.dumps(answer)),
+                        running=fake_server, docker=lambda: False)  # fmt: skip
+    record = json.loads(path.read_text())
+    assert record["valid"] and record["answer"] == answer
+    assert [d["item"] for d in record["dropped"]] == [2]
+    assert record["shown"]["evidence"] == GOOD["evidence"]
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
 
