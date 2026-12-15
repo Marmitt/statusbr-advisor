@@ -4,13 +4,16 @@ import-key   moves GitHub's downloaded .pem into the Keychain and deletes it
 fingerprint  shows the stored key's fingerprint (never the key)
 set-app-id   saves the App ID (not a secret) outside the repo
 check        logs in as the App and shows what it can reach, then revokes
+propose      checks an answer and shows the pull request it would open;
+             with --open, pushes an oncall/ branch and opens it as a draft
+replay       runs the fix checker on the recorded answers in eval/ (offline)
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from bot import check, github, key, keychain
+from bot import check, github, key, keychain, propose, replay
 from bot.keychain import Run, _run
 
 
@@ -26,6 +29,11 @@ def main(argv: list[str] | None = None, run: Run = _run) -> int:
     app = commands.add_parser("set-app-id", help="save the App ID (not a secret)")
     app.add_argument("app_id")
     commands.add_parser("check", help="what the bot can reach (read-only)")
+    prop = commands.add_parser("propose", help="the pull request for one answer")
+    prop.add_argument("record", type=Path)
+    prop.add_argument("--open", action="store_true",
+                      help="really push the branch and open the draft")  # fmt: skip
+    commands.add_parser("replay", help="the fix checker on eval/'s answers")
     args = parser.parse_args(argv)
 
     try:
@@ -42,6 +50,10 @@ def main(argv: list[str] | None = None, run: Run = _run) -> int:
             github.save_app_id(args.app_id)
             print(f"Saved App ID {args.app_id} in {github.SETTINGS}.")
             return 0
+        elif args.command == "propose":
+            return _propose(args.record, args.open)
+        elif args.command == "replay":
+            return _replay()
         else:
             results = check.check(*github.credentials())
             for ok, text in results:
@@ -51,11 +63,44 @@ def main(argv: list[str] | None = None, run: Run = _run) -> int:
         key.KeyFileError,
         keychain.KeychainError,
         github.GitHubError,
+        propose.ProposeError,
     ) as e:
         print(f"Refused: {e}", file=sys.stderr)
         return 1
     print(f"Fingerprint: {printed}")
     print('Compare it with the one under "Private keys" on the App\'s page.')
+    return 0
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _propose(record: Path, open_pr: bool) -> int:
+    result = propose.propose(record, ROOT / "runs", open_pr=open_pr)
+    print(f"Outcome: {result['outcome']} ({result['kind']})")
+    for refusal in result["refusals"]:
+        print(f"  refused: {refusal}")
+    for warning in result["warnings"]:
+        print(f"  warning: {warning}")
+    if result["outcome"] != "pull_request":
+        return 0
+    print(f"Branch: {result['branch']}\nTitle: {result['title']}\n")
+    print(result["body"])
+    print("\n--- the commit ---\n" + result["diff"])
+    if result["opened"]:
+        print(f"Opened draft #{result['number']}: {result['url']}")
+    else:
+        print("Dry run: nothing pushed. Add --open to push and open the draft.")
+    return 0
+
+
+def _replay() -> int:
+    rows = replay.replay(ROOT / "eval", ROOT / "runs",
+                         ROOT / "work" / "statusbr-k8s",
+                         ROOT / "runs" / "checker" / "replay.json")  # fmt: skip
+    for row in rows:
+        print(f"{row['who']:8} {row['scenario']}{row['letter']:1} "
+              f"{row['score']:9} {row['outcome']}")  # fmt: skip
     return 0
 
 
