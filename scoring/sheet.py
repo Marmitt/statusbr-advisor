@@ -15,6 +15,8 @@ import tomllib
 from pathlib import Path
 
 FROZEN = "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38"
+# baseline-v1: the rules-only baseline, frozen before its first run on the bundles.
+BASELINE = "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300"
 LETTERS = "ABCDEFGHIJ"
 
 
@@ -130,3 +132,24 @@ def write_all(root: Path, out: Path, frozen: str = FROZEN) -> dict[str, dict]:
         }
     _private(out / "letters.json", json.dumps(letters, indent=1) + "\n")
     return letters
+
+
+def write_baseline(root: Path, out: Path, frozen: str = BASELINE) -> int:
+    """out/baseline.md: each scenario's key and the frozen baseline's answer.
+    Not blind (one answer per scenario, known to be the baseline's)."""
+    scenarios = keys(root / "scenarios")
+    out.mkdir(mode=0o700, parents=True, exist_ok=True)
+    parts, count = [], 0
+    for harness in sorted((root / "runs").glob("*/harness.json")):
+        bundle = harness.parent
+        sid = json.loads(harness.read_text())["scenario"]
+        found = []
+        for path in sorted((bundle / "baseline").glob("*.json")):
+            rec = json.loads(path.read_text())
+            if rec.get("baseline_sha256") == frozen:
+                found.append((path.name, rec))
+        if found:
+            parts.append(render(scenarios[sid], bundle.name, found))
+            count += len(found)
+    _private(out / "baseline.md", "\n\n".join(parts) + "\n")
+    return count

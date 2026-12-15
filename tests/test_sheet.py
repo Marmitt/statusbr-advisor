@@ -114,3 +114,17 @@ def test_sheets_are_private_files(tmp_path):
     assert stat.S_IMODE((root / "out" / "S01.md").stat().st_mode) == 0o600
     # letters.json maps each letter back to its run: it unblinds the sheet
     assert stat.S_IMODE((root / "out" / "letters.json").stat().st_mode) == 0o600
+
+
+def test_baseline_sheet_has_only_the_frozen_baseline_and_is_private(tmp_path):
+    root = tree(tmp_path, {})
+    folder = root / "runs" / "20261214T192318Z-PodCannotStart" / "baseline"
+    folder.mkdir()
+    base = {"baseline_sha256": sheet.BASELINE, "rule": "CHANGE", "answer": ANSWER,
+            "problems": [], "dropped": []}  # fmt: skip
+    (folder / "a.json").write_text(json.dumps(base))
+    (folder / "b.json").write_text(json.dumps({**base, "baseline_sha256": "old"}))
+    assert sheet.write_baseline(root, root / "out") == 1
+    text = (root / "out" / "baseline.md").read_text()
+    assert "## The key" in text and "Typo." in text and "### Answer B" not in text
+    assert stat.S_IMODE((root / "out" / "baseline.md").stat().st_mode) == 0o600
