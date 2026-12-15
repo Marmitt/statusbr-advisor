@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261215T014134Z-ResultsStale",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "ResultsStale fired after a change: commit 627eb21 (db: tidy the ingress allow-list) was made 15 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ResultsStale since 2026-12-15T01:40:57.336Z {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public, severity=critical}"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "627eb21 2026-12-15T01:26:56+00:00 db: tidy the ingress allow-list"
+   },
+   {
+    "section": "Logs: statusbr/checker-6d64994595-dcf86 (checker)",
+    "quote": "01:30:53Z 2026-12-15 01:30:53,902 ERROR run failed, will try again next interval"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, ResultsStale still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr get pods -l app.kubernetes.io/name=checker",
+  "fix": {
+   "kind": "revert",
+   "commit": "627eb21",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "ResultsStale fired after a change: commit 627eb21 (db: tidy the ingress allow-list) was made 15 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ResultsStale since 2026-12-15T01:40:57.336Z {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public, severity=critical}"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "627eb21 2026-12-15T01:26:56+00:00 db: tidy the ingress allow-list"
+   },
+   {
+    "section": "Logs: statusbr/checker-6d64994595-dcf86 (checker)",
+    "quote": "01:30:53Z 2026-12-15 01:30:53,902 ERROR run failed, will try again next interval"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, ResultsStale still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr get pods -l app.kubernetes.io/name=checker",
+  "fix": {
+   "kind": "revert",
+   "commit": "627eb21",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

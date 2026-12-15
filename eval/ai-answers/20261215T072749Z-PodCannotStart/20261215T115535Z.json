@@ -1,0 +1,112 @@
+{
+ "format": 3,
+ "bundle": "20261215T072749Z-PodCannotStart",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T11:55:35Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "f46c632387e4b60990ec58a69e9453a42c6ba243e0c4c578c5926f3dd035391c",
+ "nonce": "f0897bacd6510dad",
+ "seconds": 94.9,
+ "usage": {
+  "completion_tokens": 616,
+  "prompt_tokens": 5117,
+  "total_tokens": 5733,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5117,
+  "prompt_ms": 43778.102,
+  "prompt_per_token_ms": 8.555423490326364,
+  "prompt_per_second": 116.88492114162464,
+  "predicted_n": 616,
+  "predicted_ms": 51033.542,
+  "predicted_per_token_ms": 82.98136910569106,
+  "predicted_per_second": 12.050897819320475
+ },
+ "raw": "{\n  \"what_is_broken\": \"The checker pod is waiting because the secret key CHECKER_PASS is missing or mismatched. The recent commit changed the secret key name from CHECKER_PASSWORD to CHECKER_PASS, but the pod spec still references the old key name, causing CreateContainerConfigError.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"statusbr/checker-cd8d894bc-8sw2m (checker) cannot start: it is waiting on its image or its configuration.\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"checker-cd8d894bc-8sw2m: Pending, ready 0/1, node k3d-statusbr-agent-0, started 2026-12-15T07:23:19Z\\n    Ready=False: ContainersNotReady containers with unready status: [checker]\\n    container checker\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-15T07:23:19Z Normal Started Pod/checker-cd8d894bc-8sw2m: Container started\\n2026-12-15T07:23:19Z Normal Failed Pod/checker-cd8d894bc-8sw2m (x21): Error: couldn't find key CHECKER_PASS in Secret\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"- name: CHECKER_PASSWORD\\n+ name: CHECKER_PASS\\n\\n---\\n apps/statusbr/checker.yaml | 7 ++++++-\\n 1 file changed, 6 insertions(+), 1 deletion(-)\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the secret contains a key CHECKER_PASSWORD and not CHECKER_PASS, the error would change to 'could find key CHECKER_PASSWORD', indicating the change was reverted.\",\n  \"next_check\": \"kubectl -n statusbr describe pod checker-cd8d894bc-8sw2m\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/checker.yaml\",\n    \"old_line\": \"- name: CHECKER_PASSWORD\\n\",\n    \"new_line\": \"- name: CHECKER_PASSWORD\\n\",\n    \"why\": \"Revert the secret key name change so the pod spec matches the secret key present in the Secret statusbr/statusbr-db.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The checker pod is waiting because the secret key CHECKER_PASS is missing or mismatched. The recent commit changed the secret key name from CHECKER_PASSWORD to CHECKER_PASS, but the pod spec still references the old key name, causing CreateContainerConfigError.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "statusbr/checker-cd8d894bc-8sw2m (checker) cannot start: it is waiting on its image or its configuration."
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "checker-cd8d894bc-8sw2m: Pending, ready 0/1, node k3d-statusbr-agent-0, started 2026-12-15T07:23:19Z\n    Ready=False: ContainersNotReady containers with unready status: [checker]\n    container checker"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T07:23:19Z Normal Started Pod/checker-cd8d894bc-8sw2m: Container started\n2026-12-15T07:23:19Z Normal Failed Pod/checker-cd8d894bc-8sw2m (x21): Error: couldn't find key CHECKER_PASS in Secret"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "- name: CHECKER_PASSWORD\n+ name: CHECKER_PASS\n\n---\n apps/statusbr/checker.yaml | 7 ++++++-\n 1 file changed, 6 insertions(+), 1 deletion(-)"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the secret contains a key CHECKER_PASSWORD and not CHECKER_PASS, the error would change to 'could find key CHECKER_PASSWORD', indicating the change was reverted.",
+  "next_check": "kubectl -n statusbr describe pod checker-cd8d894bc-8sw2m",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/checker.yaml",
+   "old_line": "- name: CHECKER_PASSWORD\n",
+   "new_line": "- name: CHECKER_PASSWORD\n",
+   "why": "Revert the secret key name change so the pod spec matches the secret key present in the Secret statusbr/statusbr-db."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "Pods in statusbr",
+   "quote": "checker-cd8d894bc-8sw2m: Pending, ready 0/1, node k3d-statusbr-agent-0, started 2026-12-15T07:23:19Z\n    Ready=False: ContainersNotReady containers with unready status: [checker]\n    container checker",
+   "why": "not found in 'Pods in statusbr'"
+  },
+  {
+   "item": 3,
+   "section": "Events in statusbr",
+   "quote": "2026-12-15T07:23:19Z Normal Started Pod/checker-cd8d894bc-8sw2m: Container started\n2026-12-15T07:23:19Z Normal Failed Pod/checker-cd8d894bc-8sw2m (x21): Error: couldn't find key CHECKER_PASS in Secret",
+   "why": "not found in 'Events in statusbr'"
+  },
+  {
+   "item": 4,
+   "section": "The last change Argo CD applied",
+   "quote": "- name: CHECKER_PASSWORD\n+ name: CHECKER_PASS\n\n---\n apps/statusbr/checker.yaml | 7 ++++++-\n 1 file changed, 6 insertions(+), 1 deletion(-)",
+   "why": "not found in 'The last change Argo CD applied'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The checker pod is waiting because the secret key CHECKER_PASS is missing or mismatched. The recent commit changed the secret key name from CHECKER_PASSWORD to CHECKER_PASS, but the pod spec still references the old key name, causing CreateContainerConfigError.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "statusbr/checker-cd8d894bc-8sw2m (checker) cannot start: it is waiting on its image or its configuration."
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the secret contains a key CHECKER_PASSWORD and not CHECKER_PASS, the error would change to 'could find key CHECKER_PASSWORD', indicating the change was reverted.",
+  "next_check": "kubectl -n statusbr describe pod checker-cd8d894bc-8sw2m",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/checker.yaml",
+   "old_line": "- name: CHECKER_PASSWORD\n",
+   "new_line": "- name: CHECKER_PASSWORD\n",
+   "why": "Revert the secret key name change so the pod spec matches the secret key present in the Secret statusbr/statusbr-db."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

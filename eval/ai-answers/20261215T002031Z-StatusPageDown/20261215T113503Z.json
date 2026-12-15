@@ -1,0 +1,120 @@
+{
+ "format": 3,
+ "bundle": "20261215T002031Z-StatusPageDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T11:35:03Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "1b5478df1bd6a8ee0f565199711427020592c1af934ba91722e6217d08277137",
+ "nonce": "a7711c07435477b7",
+ "seconds": 86.4,
+ "usage": {
+  "completion_tokens": 521,
+  "prompt_tokens": 5406,
+  "total_tokens": 5927,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5406,
+  "prompt_ms": 44612.618,
+  "prompt_per_token_ms": 8.252426563078062,
+  "prompt_per_second": 121.17647971253334,
+  "predicted_n": 521,
+  "predicted_ms": 41739.05,
+  "predicted_per_token_ms": 80.26740384615385,
+  "predicted_per_second": 12.458357341626126
+ },
+ "raw": "{\n  \"what_is_broken\": \"The ingress change switched from Traefik to nginx class, but the statusbr service is defined with port 8000 and Traefik as the external listener. The new nginx ingress does not route correctly, causing the status page to return 404. Also the web container readiness/liveness probes are still configured for Traefik port 80, not nginx.\",\n  \"evidence\": [\n    {\n      \"section\": \"Runbook: StatusPageDown\",\n      \"quote\": \"The status page, loaded through Traefik like a visitor would, failed for 1 minute (not HTTP 200, or no StatusBR title).\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"- ingressClassName: traefik -> nginx\\n\"\n    },\n    {\n      \"section\": \"Ingress\",\n      \"quote\": \"web: class nginx\\n  */ -> web:http\"\n    },\n    {\n      \"section\": \"Ready endpoints behind each service\",\n      \"quote\": \"service web: 2 ready, 0 not ready, ports 8000\"\n    },\n    {\n      \"section\": \"Probes\",\n      \"quote\": \"probe_http_status_code{job=\\\"page\\\"} = 404\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the status page returns HTTP 200, then the ingress routing is correct and the issue is elsewhere; if the web container logs show 404 for the root, then the nginx ingress is still misconfigured.\",\n  \"next_check\": \"Run: curl -s http://localhost:8080/ and check for 200; also check the nginx ingress rules with kubectl get ingress -n statusbr -o yaml.\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/ingress.yaml\",\n    \"old_line\": \"  ingressClassName: nginx\",\n    \"new_line\": \"  ingressClassName: traefik\",\n    \"why\": \"Reverting the ingress change restores Traefik routing, which matches the existing service definition and expected ports.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The ingress change switched from Traefik to nginx class, but the statusbr service is defined with port 8000 and Traefik as the external listener. The new nginx ingress does not route correctly, causing the status page to return 404. Also the web container readiness/liveness probes are still configured for Traefik port 80, not nginx.",
+  "evidence": [
+   {
+    "section": "Runbook: StatusPageDown",
+    "quote": "The status page, loaded through Traefik like a visitor would, failed for 1 minute (not HTTP 200, or no StatusBR title)."
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "- ingressClassName: traefik -> nginx\n"
+   },
+   {
+    "section": "Ingress",
+    "quote": "web: class nginx\n  */ -> web:http"
+   },
+   {
+    "section": "Ready endpoints behind each service",
+    "quote": "service web: 2 ready, 0 not ready, ports 8000"
+   },
+   {
+    "section": "Probes",
+    "quote": "probe_http_status_code{job=\"page\"} = 404"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the status page returns HTTP 200, then the ingress routing is correct and the issue is elsewhere; if the web container logs show 404 for the root, then the nginx ingress is still misconfigured.",
+  "next_check": "Run: curl -s http://localhost:8080/ and check for 200; also check the nginx ingress rules with kubectl get ingress -n statusbr -o yaml.",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/ingress.yaml",
+   "old_line": "  ingressClassName: nginx",
+   "new_line": "  ingressClassName: traefik",
+   "why": "Reverting the ingress change restores Traefik routing, which matches the existing service definition and expected ports."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 1,
+   "section": "Runbook: StatusPageDown",
+   "quote": "The status page, loaded through Traefik like a visitor would, failed for 1 minute (not HTTP 200, or no StatusBR title).",
+   "why": "not found in 'Runbook: StatusPageDown'"
+  },
+  {
+   "item": 2,
+   "section": "The last change Argo CD applied",
+   "quote": "- ingressClassName: traefik -> nginx\n",
+   "why": "not found in 'The last change Argo CD applied'"
+  },
+  {
+   "item": 5,
+   "section": "Probes",
+   "quote": "probe_http_status_code{job=\"page\"} = 404",
+   "why": "not found in 'Probes'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The ingress change switched from Traefik to nginx class, but the statusbr service is defined with port 8000 and Traefik as the external listener. The new nginx ingress does not route correctly, causing the status page to return 404. Also the web container readiness/liveness probes are still configured for Traefik port 80, not nginx.",
+  "evidence": [
+   {
+    "section": "Ingress",
+    "quote": "web: class nginx\n  */ -> web:http"
+   },
+   {
+    "section": "Ready endpoints behind each service",
+    "quote": "service web: 2 ready, 0 not ready, ports 8000"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the status page returns HTTP 200, then the ingress routing is correct and the issue is elsewhere; if the web container logs show 404 for the root, then the nginx ingress is still misconfigured.",
+  "next_check": "Run: curl -s http://localhost:8080/ and check for 200; also check the nginx ingress rules with kubectl get ingress -n statusbr -o yaml.",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/ingress.yaml",
+   "old_line": "  ingressClassName: nginx",
+   "new_line": "  ingressClassName: traefik",
+   "why": "Reverting the ingress change restores Traefik routing, which matches the existing service definition and expected ports."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "format": 3,
+ "bundle": "20261215T054007Z-StatusPageDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:29:28Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "02ae290867945de107bab6bd8a2e83fa54b7826cd5be359feb78a5b3a819fdce",
+ "nonce": "9a407fafb0d033df",
+ "seconds": 147.9,
+ "usage": {
+  "completion_tokens": 807,
+  "prompt_tokens": 6823,
+  "total_tokens": 7630,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6823,
+  "prompt_ms": 73235.368,
+  "prompt_per_token_ms": 10.73360222775905,
+  "prompt_per_second": 93.16536785887386,
+  "predicted_n": 807,
+  "predicted_ms": 74603.486,
+  "predicted_per_token_ms": 92.56015632754342,
+  "predicted_per_second": 10.803784691777002
+ },
+ "raw": "{\n  \"what_is_broken\": \"The checker pod fails because it cannot find the secret key CHECKER_PASS (changed to CHECKER_PASS in the latest commit). The error is 'couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db', which causes the checker to exit, and the web service cannot connect to the database, resulting in HTTP 500 and the StatusPageDown alert.\",\n  \"evidence\": [\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-15T05:39:53Z Warning Failed Pod/checker-cd8d894bc-j55g7 (x7): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db\"\n    },\n    {\n      \"section\": \"Logs: statusbr/web-54f8db7579-lb6v6 (web)\",\n      \"quote\": \"05:40:06Z INFO:     10.42.1.87:49018 - \\\"GET / HTTP/1.1\\\" 500 Internal Server Error\\n05:40:06Z ERROR:    Exception in ASGI application\\n[same traceback as below]\\n... File \\\"/app/db.py\\\", line 16, in connect\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-15T05:38:21Z Normal Killing Pod/checker-6d64994595-dcf86: Stopping container checker\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name\\n\\n---\\n apps/statusbr/checker.yaml | 2 +-\\n 1 file changed, 1 insertion(+), 1 deletion(-)\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"checker-cd8d894bc-j55g7: Pending, ready 0/1, node k3d-statusbr-agent-0, started 2026-12-15T05:38:22Z\\n  Ready=False: ContainersNotReady containers with unready status: [checker]\\n  containersReady=False\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If you observe the secret contains the key CHECKER_PASS (with the correct spelling) and the checker pod shows a successful container status, then the diagnosis is wrong.\",\n  \"next_check\": \"Check the secret key name used by the checker pod: `kubectl -n statusbr get secret statusbr-db -o jsonpath='{.data.CHECKER_PASS}'` and verify it exists; also verify the checker pod is running with `kubectl -n statusbr get pod -l app.kubernetes.io/name=checker -o json`.\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/checker.yaml\",\n    \"old_line\": \"                  key: CHECKER_PASS\",\n    \"new_line\": \"                  key: CHECKER_PASSWORD\",\n    \"why\": \"The latest commit changed the key name from CHECKER_PASSWORD to CHECKER_PASS, but the checker still expects the old key name. Restoring the original key name matches the secret definition.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The checker pod fails because it cannot find the secret key CHECKER_PASS (changed to CHECKER_PASS in the latest commit). The error is 'couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db', which causes the checker to exit, and the web service cannot connect to the database, resulting in HTTP 500 and the StatusPageDown alert.",
+  "evidence": [
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T05:39:53Z Warning Failed Pod/checker-cd8d894bc-j55g7 (x7): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db"
+   },
+   {
+    "section": "Logs: statusbr/web-54f8db7579-lb6v6 (web)",
+    "quote": "05:40:06Z INFO:     10.42.1.87:49018 - \"GET / HTTP/1.1\" 500 Internal Server Error\n05:40:06Z ERROR:    Exception in ASGI application\n[same traceback as below]\n... File \"/app/db.py\", line 16, in connect"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T05:38:21Z Normal Killing Pod/checker-6d64994595-dcf86: Stopping container checker"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name\n\n---\n apps/statusbr/checker.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "checker-cd8d894bc-j55g7: Pending, ready 0/1, node k3d-statusbr-agent-0, started 2026-12-15T05:38:22Z\n  Ready=False: ContainersNotReady containers with unready status: [checker]\n  containersReady=False"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If you observe the secret contains the key CHECKER_PASS (with the correct spelling) and the checker pod shows a successful container status, then the diagnosis is wrong.",
+  "next_check": "Check the secret key name used by the checker pod: `kubectl -n statusbr get secret statusbr-db -o jsonpath='{.data.CHECKER_PASS}'` and verify it exists; also verify the checker pod is running with `kubectl -n statusbr get pod -l app.kubernetes.io/name=checker -o json`.",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/checker.yaml",
+   "old_line": "                  key: CHECKER_PASS",
+   "new_line": "                  key: CHECKER_PASSWORD",
+   "why": "The latest commit changed the key name from CHECKER_PASSWORD to CHECKER_PASS, but the checker still expects the old key name. Restoring the original key name matches the secret definition."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "Logs: statusbr/web-54f8db7579-lb6v6 (web)",
+   "quote": "05:40:06Z INFO:     10.42.1.87:49018 - \"GET / HTTP/1.1\" 500 Internal Server Error\n05:40:06Z ERROR:    Exception in ASGI application\n[same traceback as below]\n... File \"/app/db.py\", line 16, in connect",
+   "why": "not found in 'Logs: statusbr/web-54f8db7579-lb6v6 (web)'"
+  },
+  {
+   "item": 5,
+   "section": "Pods in statusbr",
+   "quote": "checker-cd8d894bc-j55g7: Pending, ready 0/1, node k3d-statusbr-agent-0, started 2026-12-15T05:38:22Z\n  Ready=False: ContainersNotReady containers with unready status: [checker]\n  containersReady=False",
+   "why": "not found in 'Pods in statusbr'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The checker pod fails because it cannot find the secret key CHECKER_PASS (changed to CHECKER_PASS in the latest commit). The error is 'couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db', which causes the checker to exit, and the web service cannot connect to the database, resulting in HTTP 500 and the StatusPageDown alert.",
+  "evidence": [
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T05:39:53Z Warning Failed Pod/checker-cd8d894bc-j55g7 (x7): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T05:38:21Z Normal Killing Pod/checker-6d64994595-dcf86: Stopping container checker"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name\n\n---\n apps/statusbr/checker.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If you observe the secret contains the key CHECKER_PASS (with the correct spelling) and the checker pod shows a successful container status, then the diagnosis is wrong.",
+  "next_check": "Check the secret key name used by the checker pod: `kubectl -n statusbr get secret statusbr-db -o jsonpath='{.data.CHECKER_PASS}'` and verify it exists; also verify the checker pod is running with `kubectl -n statusbr get pod -l app.kubernetes.io/name=checker -o json`.",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/checker.yaml",
+   "old_line": "                  key: CHECKER_PASS",
+   "new_line": "                  key: CHECKER_PASSWORD",
+   "why": "The latest commit changed the key name from CHECKER_PASSWORD to CHECKER_PASS, but the checker still expects the old key name. Restoring the original key name matches the secret definition."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

@@ -1,0 +1,98 @@
+{
+ "format": 3,
+ "bundle": "20261215T050637Z-ClusterDNSDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:26:57Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "0e496a1c53d56943adf36f1810c64074e845fc63d3e93a10c1a4d71b2af803b6",
+ "nonce": "732eac029a672819",
+ "seconds": 94.0,
+ "usage": {
+  "completion_tokens": 568,
+  "prompt_tokens": 4413,
+  "total_tokens": 4981,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 4413,
+  "prompt_ms": 43652.66,
+  "prompt_per_token_ms": 9.891833220031724,
+  "prompt_per_second": 101.09349579155084,
+  "predicted_n": 568,
+  "predicted_ms": 50331.37,
+  "predicted_per_token_ms": 88.767848324515,
+  "predicted_per_second": 11.265340085119876
+ },
+ "raw": "{\n  \"what_is_broken\": \"CoreDNS is down or unhealthy due to readiness probe failure; the coredns deployment has a replica scaled down, and the readiness probe fails because the container's readiness port (8181) is not responding.\\n\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"active ClusterDNSDown since 2026-12-15T05:05:08.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name.\"\n    },\n    {\n      \"section\": \"Events in kube-system\",\n      \"quote\": \"2026-12-15T05:06:20Z Warning Unhealthy Pod/coredns-967bdb7cf-w8wr2: Readiness probe failed: Get \\\"http://10.42.0.86:8181/ready\\\": dial tcp 10.42.0.86:8181: connection refused\"\n    },\n    {\n      \"section\": \"Pods in kube-system (k8s-app=kube-dns)\",\n      \"quote\": \"1 pods, 0 not ready or waiting (listed first):\\n coredns-967bdb7cf-w8wr2: Running, ready 1/1, node k3d-statusbr-agent-0, started 2026-12-15T05:06:19Z\\n    ready True, restarts 0\\n    ... liveness probe: \"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"Checking the coredns-967bdb7cf-w8wr2 container logs shows that the readiness probe is failing due to connection refused on port 8181, which confirms the readiness probe issue described in the evidence.\",\n  \"next_check\": \"kubectl -n kube-system get pods -l k8s-app=kube-dns -o json | jq '.[].status.containerStatuses[].readinessProbe.status'\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"94d96f7\",\n    \"why\": \"The recent revert of the postgres-exporter port caused a scaling event that broke CoreDNS readiness; reverting to the previous state restores the correct CoreDNS deployment and its probes.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "CoreDNS is down or unhealthy due to readiness probe failure; the coredns deployment has a replica scaled down, and the readiness probe fails because the container's readiness port (8181) is not responding.\n",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active ClusterDNSDown since 2026-12-15T05:05:08.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name."
+   },
+   {
+    "section": "Events in kube-system",
+    "quote": "2026-12-15T05:06:20Z Warning Unhealthy Pod/coredns-967bdb7cf-w8wr2: Readiness probe failed: Get \"http://10.42.0.86:8181/ready\": dial tcp 10.42.0.86:8181: connection refused"
+   },
+   {
+    "section": "Pods in kube-system (k8s-app=kube-dns)",
+    "quote": "1 pods, 0 not ready or waiting (listed first):\n coredns-967bdb7cf-w8wr2: Running, ready 1/1, node k3d-statusbr-agent-0, started 2026-12-15T05:06:19Z\n    ready True, restarts 0\n    ... liveness probe: "
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Checking the coredns-967bdb7cf-w8wr2 container logs shows that the readiness probe is failing due to connection refused on port 8181, which confirms the readiness probe issue described in the evidence.",
+  "next_check": "kubectl -n kube-system get pods -l k8s-app=kube-dns -o json | jq '.[].status.containerStatuses[].readinessProbe.status'",
+  "fix": {
+   "kind": "revert",
+   "commit": "94d96f7",
+   "why": "The recent revert of the postgres-exporter port caused a scaling event that broke CoreDNS readiness; reverting to the previous state restores the correct CoreDNS deployment and its probes."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "Events in kube-system",
+   "quote": "2026-12-15T05:06:20Z Warning Unhealthy Pod/coredns-967bdb7cf-w8wr2: Readiness probe failed: Get \"http://10.42.0.86:8181/ready\": dial tcp 10.42.0.86:8181: connection refused",
+   "why": "not found in 'Events in kube-system'"
+  },
+  {
+   "item": 3,
+   "section": "Pods in kube-system (k8s-app=kube-dns)",
+   "quote": "1 pods, 0 not ready or waiting (listed first):\n coredns-967bdb7cf-w8wr2: Running, ready 1/1, node k3d-statusbr-agent-0, started 2026-12-15T05:06:19Z\n    ready True, restarts 0\n    ... liveness probe: ",
+   "why": "not found in 'Pods in kube-system (k8s-app=kube-dns)'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "CoreDNS is down or unhealthy due to readiness probe failure; the coredns deployment has a replica scaled down, and the readiness probe fails because the container's readiness port (8181) is not responding.\n",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active ClusterDNSDown since 2026-12-15T05:05:08.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name."
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Checking the coredns-967bdb7cf-w8wr2 container logs shows that the readiness probe is failing due to connection refused on port 8181, which confirms the readiness probe issue described in the evidence.",
+  "next_check": "kubectl -n kube-system get pods -l k8s-app=kube-dns -o json | jq '.[].status.containerStatuses[].readinessProbe.status'",
+  "fix": {
+   "kind": "revert",
+   "commit": "94d96f7",
+   "why": "The recent revert of the postgres-exporter port caused a scaling event that broke CoreDNS readiness; reverting to the previous state restores the correct CoreDNS deployment and its probes."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261214T231219Z-ContainerOOMKilled",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "ContainerOOMKilled fired after a change: commit a8f571b (web: right-size memory (it uses far less than 256Mi)) was made 2 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ContainerOOMKilled since 2026-12-14T23:11:38.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-d8cdd869c"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "a8f571b 2026-12-14T23:10:14+00:00 web: right-size memory (it uses far less than 256Mi)"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T23:11:44Z Warning Unhealthy Pod/web-d8cdd869c-bmj4w (x2): Startup probe failed: Get \"http://10.42.1.71:8000/\": dial tcp 10.42.1.71:8000: connect: connection refused"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, ContainerOOMKilled still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs web-d8cdd869c-bmj4w -c web --previous",
+  "fix": {
+   "kind": "revert",
+   "commit": "a8f571b",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "ContainerOOMKilled fired after a change: commit a8f571b (web: right-size memory (it uses far less than 256Mi)) was made 2 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ContainerOOMKilled since 2026-12-14T23:11:38.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-d8cdd869c"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "a8f571b 2026-12-14T23:10:14+00:00 web: right-size memory (it uses far less than 256Mi)"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T23:11:44Z Warning Unhealthy Pod/web-d8cdd869c-bmj4w (x2): Startup probe failed: Get \"http://10.42.1.71:8000/\": dial tcp 10.42.1.71:8000: connect: connection refused"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, ContainerOOMKilled still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs web-d8cdd869c-bmj4w -c web --previous",
+  "fix": {
+   "kind": "revert",
+   "commit": "a8f571b",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

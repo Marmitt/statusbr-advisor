@@ -1,0 +1,122 @@
+{
+ "format": 3,
+ "bundle": "20261215T023408Z-ResultsStale",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:51:58Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "2e1cf5a3859305187c5d1d787edade318ee0d27bc518629ea3e7f1902fb0d2d9",
+ "nonce": "4f470f2ce03152cb",
+ "seconds": 94.0,
+ "usage": {
+  "completion_tokens": 713,
+  "prompt_tokens": 6352,
+  "total_tokens": 7065,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6352,
+  "prompt_ms": 45902.608,
+  "prompt_per_token_ms": 7.226481108312343,
+  "prompt_per_second": 138.37993693081665,
+  "predicted_n": 713,
+  "predicted_ms": 48035.334,
+  "predicted_per_token_ms": 67.46535674157303,
+  "predicted_per_second": 14.822422177807693
+ },
+ "raw": "{\n  \"what_is_broken\": \"The postgres-exporter cannot connect to the database because its port changed from 5432 to 5433 in the commit, but the exporter still uses the old port in its config, causing a connection refused error. This prevents the exporter from scraping metrics, which leads to ResultsStale alert (no new rows in checks).\",\n  \"evidence\": [\n    {\n      \"section\": \"Recent commits on main\",\n      \"quote\": \"cdc01f9 2026-12-15T02:18:16+00:00 postgres-exporter: same database port as Compose\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"index 5de8854..6367290\\n--- a/apps/statusbr/postgres-exporter.yaml\\n+++ b/apps/statusbr/postgres-exporter.yaml\\n@@ -53,7 +53,7 @@ spec:\\n           # bytes, so a re-pushed tag cannot change what runs.\\n-p\\n\"\n    },\n    {\n      \"section\": \"Runbook: ResultsStale\",\n      \"quote\": \"If TargetDown for postgres fires too, the count cannot be read: check postgres-exporter and DNS before the checker.\"\n    },\n    {\n      \"section\": \"Runbook: ResultsStale\",\n      \"quote\": \"Check kubectl -n statusbr get pods -l app.kubernetes.io/name=checker: running? restarts? waiting?.\"\n    },\n    {\n      \"section\": \"Runbook: ResultsStale\",\n      \"quote\": \"kubectl -n statusbr logs deploy/checker --tail=50 (add --previous if it restarted).\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"Observing that the exporter's pod logs show success connecting to db:5433 (dial tcp 10.42.0.75:5433: connect: connection refused) but the error still indicates connection refused, which would require deeper investigation into network policies or firewall rules.\",\n  \"next_check\": \"Check the exporter's readiness probe output: kubectl -n statusbr get pod postgres-exporter-69454bb87b-qksjs -o json | jq '.status.readinessProbe.lastErrorTime' to see if the probe failed due to connection refused.\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/postgres-exporter.yaml\",\n    \"old_line\": \"- --datasource.uri=db:5433/statusbr?sslmode=disable\",\n    \"new_line\": \"- --datasource.uri=db:5432/statusbr?sslmode=disable\",\n    \"why\": \"The port in the exporter config must match the database port (5432) as used by the db container, which is the expected port for PostgreSQL connections. Changing the port back to 5432 resolves the connection refused error and allows the exporter to scrape metrics.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The postgres-exporter cannot connect to the database because its port changed from 5432 to 5433 in the commit, but the exporter still uses the old port in its config, causing a connection refused error. This prevents the exporter from scraping metrics, which leads to ResultsStale alert (no new rows in checks).",
+  "evidence": [
+   {
+    "section": "Recent commits on main",
+    "quote": "cdc01f9 2026-12-15T02:18:16+00:00 postgres-exporter: same database port as Compose"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "index 5de8854..6367290\n--- a/apps/statusbr/postgres-exporter.yaml\n+++ b/apps/statusbr/postgres-exporter.yaml\n@@ -53,7 +53,7 @@ spec:\n           # bytes, so a re-pushed tag cannot change what runs.\n-p\n"
+   },
+   {
+    "section": "Runbook: ResultsStale",
+    "quote": "If TargetDown for postgres fires too, the count cannot be read: check postgres-exporter and DNS before the checker."
+   },
+   {
+    "section": "Runbook: ResultsStale",
+    "quote": "Check kubectl -n statusbr get pods -l app.kubernetes.io/name=checker: running? restarts? waiting?."
+   },
+   {
+    "section": "Runbook: ResultsStale",
+    "quote": "kubectl -n statusbr logs deploy/checker --tail=50 (add --previous if it restarted)."
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Observing that the exporter's pod logs show success connecting to db:5433 (dial tcp 10.42.0.75:5433: connect: connection refused) but the error still indicates connection refused, which would require deeper investigation into network policies or firewall rules.",
+  "next_check": "Check the exporter's readiness probe output: kubectl -n statusbr get pod postgres-exporter-69454bb87b-qksjs -o json | jq '.status.readinessProbe.lastErrorTime' to see if the probe failed due to connection refused.",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/postgres-exporter.yaml",
+   "old_line": "- --datasource.uri=db:5433/statusbr?sslmode=disable",
+   "new_line": "- --datasource.uri=db:5432/statusbr?sslmode=disable",
+   "why": "The port in the exporter config must match the database port (5432) as used by the db container, which is the expected port for PostgreSQL connections. Changing the port back to 5432 resolves the connection refused error and allows the exporter to scrape metrics."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "The last change Argo CD applied",
+   "quote": "index 5de8854..6367290\n--- a/apps/statusbr/postgres-exporter.yaml\n+++ b/apps/statusbr/postgres-exporter.yaml\n@@ -53,7 +53,7 @@ spec:\n           # bytes, so a re-pushed tag cannot change what runs.\n-p\n",
+   "why": "not found in 'The last change Argo CD applied'"
+  },
+  {
+   "item": 3,
+   "section": "Runbook: ResultsStale",
+   "quote": "If TargetDown for postgres fires too, the count cannot be read: check postgres-exporter and DNS before the checker.",
+   "why": "not found in 'Runbook: ResultsStale'"
+  },
+  {
+   "item": 4,
+   "section": "Runbook: ResultsStale",
+   "quote": "Check kubectl -n statusbr get pods -l app.kubernetes.io/name=checker: running? restarts? waiting?.",
+   "why": "not found in 'Runbook: ResultsStale'"
+  },
+  {
+   "item": 5,
+   "section": "Runbook: ResultsStale",
+   "quote": "kubectl -n statusbr logs deploy/checker --tail=50 (add --previous if it restarted).",
+   "why": "not found in 'Runbook: ResultsStale'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The postgres-exporter cannot connect to the database because its port changed from 5432 to 5433 in the commit, but the exporter still uses the old port in its config, causing a connection refused error. This prevents the exporter from scraping metrics, which leads to ResultsStale alert (no new rows in checks).",
+  "evidence": [
+   {
+    "section": "Recent commits on main",
+    "quote": "cdc01f9 2026-12-15T02:18:16+00:00 postgres-exporter: same database port as Compose"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Observing that the exporter's pod logs show success connecting to db:5433 (dial tcp 10.42.0.75:5433: connect: connection refused) but the error still indicates connection refused, which would require deeper investigation into network policies or firewall rules.",
+  "next_check": "Check the exporter's readiness probe output: kubectl -n statusbr get pod postgres-exporter-69454bb87b-qksjs -o json | jq '.status.readinessProbe.lastErrorTime' to see if the probe failed due to connection refused.",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/postgres-exporter.yaml",
+   "old_line": "- --datasource.uri=db:5433/statusbr?sslmode=disable",
+   "new_line": "- --datasource.uri=db:5432/statusbr?sslmode=disable",
+   "why": "The port in the exporter config must match the database port (5432) as used by the db container, which is the expected port for PostgreSQL connections. Changing the port back to 5432 resolves the connection refused error and allows the exporter to scrape metrics."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

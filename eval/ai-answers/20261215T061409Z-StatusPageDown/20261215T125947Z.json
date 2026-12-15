@@ -1,0 +1,96 @@
+{
+ "format": 3,
+ "bundle": "20261215T061409Z-StatusPageDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:59:47Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "214512fb84179540e3c672a44d4c84c8ba106d0449df17040c2db613ba480b3a",
+ "nonce": "abdb1954fba065fe",
+ "seconds": 71.8,
+ "usage": {
+  "completion_tokens": 427,
+  "prompt_tokens": 6246,
+  "total_tokens": 6673,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6246,
+  "prompt_ms": 44351.399,
+  "prompt_per_token_ms": 7.100768331732309,
+  "prompt_per_second": 140.82983041865265,
+  "predicted_n": 427,
+  "predicted_ms": 27371.671,
+  "predicted_per_token_ms": 64.25274882629108,
+  "predicted_per_second": 15.563536475358044
+ },
+ "raw": "{\n  \"what_is_broken\": \"DNS resolution is failing in the web pod, causing the status page to return HTTP 500. The Cluster DNS (CoreDNS) deployment is not running, and the web pod cannot resolve 'db' hostname.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"ClusterDNSDown {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name.\"\n    },\n    {\n      \"section\": \"Argo CD\",\n      \"quote\": \"condition ComparisonError: Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unavailable desc = dns: A record lookup error: lookup argocd-repo-server on 10.\"\n    },\n    {\n      \"section\": \"Cluster DNS (CoreDNS)\",\n      \"quote\": \"Deployment coredns: wants 0, ready 0, updated 0, available 0;\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the CoreDNS deployment shows it is ready and all pods are running, then DNS would be functional and the status page error would not be due to DNS.\",\n  \"next_check\": \"kubectl get deployment -n kube-system coredns -o jsonpath='{.status.replicas}'\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"cefa583\",\n    \"why\": \"The recent commit changed the web.yaml, which may have caused Argo CD to report DNS lookup failure. Reverting to the previous revision restores the prior DNS configuration and resolves the DNSDown alert.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "DNS resolution is failing in the web pod, causing the status page to return HTTP 500. The Cluster DNS (CoreDNS) deployment is not running, and the web pod cannot resolve 'db' hostname.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "ClusterDNSDown {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name."
+   },
+   {
+    "section": "Argo CD",
+    "quote": "condition ComparisonError: Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unavailable desc = dns: A record lookup error: lookup argocd-repo-server on 10."
+   },
+   {
+    "section": "Cluster DNS (CoreDNS)",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0;"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the CoreDNS deployment shows it is ready and all pods are running, then DNS would be functional and the status page error would not be due to DNS.",
+  "next_check": "kubectl get deployment -n kube-system coredns -o jsonpath='{.status.replicas}'",
+  "fix": {
+   "kind": "revert",
+   "commit": "cefa583",
+   "why": "The recent commit changed the web.yaml, which may have caused Argo CD to report DNS lookup failure. Reverting to the previous revision restores the prior DNS configuration and resolves the DNSDown alert."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 1,
+   "section": "Alerts firing now",
+   "quote": "ClusterDNSDown {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name.",
+   "why": "not found in 'Alerts firing now'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "DNS resolution is failing in the web pod, causing the status page to return HTTP 500. The Cluster DNS (CoreDNS) deployment is not running, and the web pod cannot resolve 'db' hostname.",
+  "evidence": [
+   {
+    "section": "Argo CD",
+    "quote": "condition ComparisonError: Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unavailable desc = dns: A record lookup error: lookup argocd-repo-server on 10."
+   },
+   {
+    "section": "Cluster DNS (CoreDNS)",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0;"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the CoreDNS deployment shows it is ready and all pods are running, then DNS would be functional and the status page error would not be due to DNS.",
+  "next_check": "kubectl get deployment -n kube-system coredns -o jsonpath='{.status.replicas}'",
+  "fix": {
+   "kind": "revert",
+   "commit": "cefa583",
+   "why": "The recent commit changed the web.yaml, which may have caused Argo CD to report DNS lookup failure. Reverting to the previous revision restores the prior DNS configuration and resolves the DNSDown alert."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

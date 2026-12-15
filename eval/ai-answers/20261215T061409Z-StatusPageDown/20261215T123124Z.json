@@ -1,0 +1,84 @@
+{
+ "format": 3,
+ "bundle": "20261215T061409Z-StatusPageDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:31:24Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "9936db4b02b3756c2e61c1c38bf93b7d9cfb3ed1eefd5dc8e21e951c3ce6296e",
+ "nonce": "73998c0f46bd515a",
+ "seconds": 112.8,
+ "usage": {
+  "completion_tokens": 676,
+  "prompt_tokens": 6326,
+  "total_tokens": 7002,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6326,
+  "prompt_ms": 57614.103,
+  "prompt_per_token_ms": 9.107509168510909,
+  "prompt_per_second": 109.79950516629583,
+  "predicted_n": 676,
+  "predicted_ms": 55086.762,
+  "predicted_per_token_ms": 81.61001777777778,
+  "predicted_per_second": 12.253397649329978
+ },
+ "raw": "{\n  \"what_is_broken\": \"The StatusPageDown alert is triggered because the web service cannot resolve the database hostname 'db' due to CoreDNS being down (ClusterDNSDown). The error in logs shows 'failed to resolve host db', indicating DNS resolution failure, which causes the web server to return HTTP 500. The ClusterDNSDown alert is active, and the CoreDNS deployment is unhealthy (wants 0, ready 0).\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"active ClusterDNSDown since 2026-12-15T06:13:38.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name.\"\n    },\n    {\n      \"section\": \"Alerts in the last 30 minutes\",\n      \"quote\": \"ClusterDNSDown {instance=10.43.0.10:53, job=dns, severity=critical} firing from 2026-12-15T06:13:38Z to 2026-12-15T06:13:38Z\"\n    },\n    {\n      \"section\": \"Cluster DNS (CoreDNS)\",\n      \"quote\": \"Deployment coredns: wants 0, ready 0, updated 0, available 0\"\n    },\n    {\n      \"section\": \"Logs: statusbr/web-54f8db7579-lb6v6 (web)\",\n      \"quote\": \"06:14:09Z ERROR: Exception in ASGI application ... psycopg.OperationalError: failed to resolve host 'db': [Errno -3] Temporary failure in name resolution\"\n    },\n    {\n      \"section\": \"Probes\",\n      \"quote\": \"probe_success{job=\\\"dns\\\"} {instance=10.43.0.10:53, job=dns} = 0\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the CoreDNS deployment shows ready=1 and the DNS resolution test passes (e.g., `dig db.statusbr.svc.cluster.local` returns a valid IP), then the cause would be elsewhere and the diagnosis wrong.\",\n  \"next_check\": \"Run `kubectl -n kube-system get deployment coredns -o jsonpath='{.spec.template.status.containers[0].image}'` and check readiness, or test DNS with `nslookup db.statusbr.svc.cluster.local`.\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"cefa583 (web: clarify where appuser comes from)\",\n    \"why\": \"The recent commit changed the web.yaml and may have introduced a DNS-related issue; reverting to the previous stable revision restores the known working state.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The StatusPageDown alert is triggered because the web service cannot resolve the database hostname 'db' due to CoreDNS being down (ClusterDNSDown). The error in logs shows 'failed to resolve host db', indicating DNS resolution failure, which causes the web server to return HTTP 500. The ClusterDNSDown alert is active, and the CoreDNS deployment is unhealthy (wants 0, ready 0).",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active ClusterDNSDown since 2026-12-15T06:13:38.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name."
+   },
+   {
+    "section": "Alerts in the last 30 minutes",
+    "quote": "ClusterDNSDown {instance=10.43.0.10:53, job=dns, severity=critical} firing from 2026-12-15T06:13:38Z to 2026-12-15T06:13:38Z"
+   },
+   {
+    "section": "Cluster DNS (CoreDNS)",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0"
+   },
+   {
+    "section": "Logs: statusbr/web-54f8db7579-lb6v6 (web)",
+    "quote": "06:14:09Z ERROR: Exception in ASGI application ... psycopg.OperationalError: failed to resolve host 'db': [Errno -3] Temporary failure in name resolution"
+   },
+   {
+    "section": "Probes",
+    "quote": "probe_success{job=\"dns\"} {instance=10.43.0.10:53, job=dns} = 0"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the CoreDNS deployment shows ready=1 and the DNS resolution test passes (e.g., `dig db.statusbr.svc.cluster.local` returns a valid IP), then the cause would be elsewhere and the diagnosis wrong.",
+  "next_check": "Run `kubectl -n kube-system get deployment coredns -o jsonpath='{.spec.template.status.containers[0].image}'` and check readiness, or test DNS with `nslookup db.statusbr.svc.cluster.local`.",
+  "fix": {
+   "kind": "revert",
+   "commit": "cefa583 (web: clarify where appuser comes from)",
+   "why": "The recent commit changed the web.yaml and may have introduced a DNS-related issue; reverting to the previous stable revision restores the known working state."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": false,
+ "problems": [
+  "fix.commit: a commit hash (7 to 40 hex characters)"
+ ],
+ "dropped": [
+  {
+   "item": 4,
+   "section": "Logs: statusbr/web-54f8db7579-lb6v6 (web)",
+   "quote": "06:14:09Z ERROR: Exception in ASGI application ... psycopg.OperationalError: failed to resolve host 'db': [Errno -3] Temporary failure in name resolution",
+   "why": "not found in 'Logs: statusbr/web-54f8db7579-lb6v6 (web)'"
+  }
+ ],
+ "shown": null
+}

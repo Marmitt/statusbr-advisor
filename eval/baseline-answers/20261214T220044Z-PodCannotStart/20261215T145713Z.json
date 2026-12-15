@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261214T220044Z-PodCannotStart",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "PodCannotStart fired after a change: commit 9c65d6d (checker: use the shorter Secret key name) was made 5 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodCannotStart since 2026-12-14T22:00:08.416Z {container=checker, namespace=statusbr, pod=checker-cd8d894bc-pnrrz, severity=warning}: statusbr/checker-cd8d894bc-pnrrz (checker) cannot start:"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "9c65d6d 2026-12-14T21:56:10+00:00 checker: use the shorter Secret key name"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T22:00:41Z Warning Failed Pod/checker-cd8d894bc-pnrrz (x22): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodCannotStart still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr describe pod checker-cd8d894bc-pnrrz",
+  "fix": {
+   "kind": "revert",
+   "commit": "9c65d6d",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "PodCannotStart fired after a change: commit 9c65d6d (checker: use the shorter Secret key name) was made 5 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodCannotStart since 2026-12-14T22:00:08.416Z {container=checker, namespace=statusbr, pod=checker-cd8d894bc-pnrrz, severity=warning}: statusbr/checker-cd8d894bc-pnrrz (checker) cannot start:"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "9c65d6d 2026-12-14T21:56:10+00:00 checker: use the shorter Secret key name"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T22:00:41Z Warning Failed Pod/checker-cd8d894bc-pnrrz (x22): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodCannotStart still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr describe pod checker-cd8d894bc-pnrrz",
+  "fix": {
+   "kind": "revert",
+   "commit": "9c65d6d",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

@@ -1,0 +1,90 @@
+{
+ "format": 3,
+ "bundle": "20261215T014134Z-ResultsStale",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:50:21Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "fa3628c0d3369b97757c93fba347eef7c2fac0221862ed0c32702e25a23b69ac",
+ "nonce": "da52edd3965b5b51",
+ "seconds": 80.5,
+ "usage": {
+  "completion_tokens": 655,
+  "prompt_tokens": 5468,
+  "total_tokens": 6123,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5468,
+  "prompt_ms": 38297.93,
+  "prompt_per_token_ms": 7.004010607168984,
+  "prompt_per_second": 142.7753405993483,
+  "predicted_n": 655,
+  "predicted_ms": 42124.225,
+  "predicted_per_token_ms": 64.41012996941896,
+  "predicted_per_second": 15.525508184423572
+ },
+ "raw": "{\n  \"what_is_broken\": \"The postgres database is not accepting connections; the checker fails with connection refused. This leads to no new check results, triggering ResultsStale alert.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"active ResultsStale since 2026-12-15T01:40:57.336Z {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public, severity=critical}:No\"\n    },\n    {\n      \"section\": \"Alerts in the last 30 minutes\",\n      \"quote\": \"ResultsStale {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public, severity=critical} firing from 2026-12-15T01:40:57Z to 2026\"\n    },\n    {\n      \"section\": \"Logs: statusbr/checker-6d64994595-dcf86 (checker)\",\n      \"quote\": \"01:40:53Z psycopg.OperationalError: connection failed: connection to server at \\\"10.42.0.75\\\", port 5432 failed: Connection refused\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"db-0: Running, ready True, but last exit: Unknown (exit code 255) at 2026-12-14T18:47:06Z\"\n    },\n    {\n      \"section\": \"Network policies in statusbr\",\n      \"quote\": \"checker: applies to pods {app.kubernetes.io/name=checker}  egress to pods {app.kubernetes.io/name=db} on 5432/TCP\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the db-0 container shows 'ready True' and pg_isready returns success, then the database is running and the check results should be generated, indicating the connection issue was transient.\",\n  \"next_check\": \"kubectl -n statusbr exec -it db-0 -- pg_isready -U statusbr -d statusbr\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"6225dcb (Revert \\\"checker: unbuffered output, so logs show up at once\\\")\",\n    \"why\": \"The recent commit changed checker.yaml, removing the egress rule for db pod from checker network policy (as shown in the network-policies.yaml diff). This caused the checker pod to lose connection to the postgres database, resulting in ResultsStale.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The postgres database is not accepting connections; the checker fails with connection refused. This leads to no new check results, triggering ResultsStale alert.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active ResultsStale since 2026-12-15T01:40:57.336Z {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public, severity=critical}:No"
+   },
+   {
+    "section": "Alerts in the last 30 minutes",
+    "quote": "ResultsStale {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public, severity=critical} firing from 2026-12-15T01:40:57Z to 2026"
+   },
+   {
+    "section": "Logs: statusbr/checker-6d64994595-dcf86 (checker)",
+    "quote": "01:40:53Z psycopg.OperationalError: connection failed: connection to server at \"10.42.0.75\", port 5432 failed: Connection refused"
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "db-0: Running, ready True, but last exit: Unknown (exit code 255) at 2026-12-14T18:47:06Z"
+   },
+   {
+    "section": "Network policies in statusbr",
+    "quote": "checker: applies to pods {app.kubernetes.io/name=checker}  egress to pods {app.kubernetes.io/name=db} on 5432/TCP"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the db-0 container shows 'ready True' and pg_isready returns success, then the database is running and the check results should be generated, indicating the connection issue was transient.",
+  "next_check": "kubectl -n statusbr exec -it db-0 -- pg_isready -U statusbr -d statusbr",
+  "fix": {
+   "kind": "revert",
+   "commit": "6225dcb (Revert \"checker: unbuffered output, so logs show up at once\")",
+   "why": "The recent commit changed checker.yaml, removing the egress rule for db pod from checker network policy (as shown in the network-policies.yaml diff). This caused the checker pod to lose connection to the postgres database, resulting in ResultsStale."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": false,
+ "problems": [
+  "fix.commit: a commit hash (7 to 40 hex characters)"
+ ],
+ "dropped": [
+  {
+   "item": 1,
+   "section": "Alerts firing now",
+   "quote": "active ResultsStale since 2026-12-15T01:40:57.336Z {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public, severity=critical}:No",
+   "why": "not found in 'Alerts firing now'"
+  },
+  {
+   "item": 4,
+   "section": "Pods in statusbr",
+   "quote": "db-0: Running, ready True, but last exit: Unknown (exit code 255) at 2026-12-14T18:47:06Z",
+   "why": "not found in 'Pods in statusbr'"
+  }
+ ],
+ "shown": null
+}

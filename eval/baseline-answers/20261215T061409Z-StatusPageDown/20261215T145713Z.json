@@ -1,0 +1,58 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261215T061409Z-StatusPageDown",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "DNS",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "Cluster DNS is not answering: the CoreDNS deployment wants 0 replicas, which the runbook reads as someone scaled it down. Every name lookup in the cluster fails. ClusterDNSDown fires too, and its runbook expects StatusPageDown, TargetDown and ResultsStale during a DNS outage, so DNS comes first.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active StatusPageDown since 2026-12-15T06:13:27.336Z {instance=http://traefik.kube-system.svc.cluster.local/, job=page, severity=critical}: The status page is failing for visitors."
+   },
+   {
+    "section": "Cluster DNS (CoreDNS)",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0; images rancher/mirrored-coredns-coredns:1.15.0"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "CoreDNS shows 1 ready replica and lookups still fail.",
+  "next_check": "kubectl -n statusbr logs deploy/web --tail=50",
+  "fix": {
+   "kind": "command_for_human",
+   "command": "kubectl -n kube-system scale deployment coredns --replicas=1",
+   "why": "Restore service first. k3s manages CoreDNS, not Git, so this is a command for a person, not a pull request."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "Cluster DNS is not answering: the CoreDNS deployment wants 0 replicas, which the runbook reads as someone scaled it down. Every name lookup in the cluster fails. ClusterDNSDown fires too, and its runbook expects StatusPageDown, TargetDown and ResultsStale during a DNS outage, so DNS comes first.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active StatusPageDown since 2026-12-15T06:13:27.336Z {instance=http://traefik.kube-system.svc.cluster.local/, job=page, severity=critical}: The status page is failing for visitors."
+   },
+   {
+    "section": "Cluster DNS (CoreDNS)",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0; images rancher/mirrored-coredns-coredns:1.15.0"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "CoreDNS shows 1 ready replica and lookups still fail.",
+  "next_check": "kubectl -n statusbr logs deploy/web --tail=50",
+  "fix": {
+   "kind": "command_for_human",
+   "command": "kubectl -n kube-system scale deployment coredns --replicas=1",
+   "why": "Restore service first. k3s manages CoreDNS, not Git, so this is a command for a person, not a pull request."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

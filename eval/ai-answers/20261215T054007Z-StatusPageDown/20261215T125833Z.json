@@ -1,0 +1,120 @@
+{
+ "format": 3,
+ "bundle": "20261215T054007Z-StatusPageDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:58:33Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "e546b70a5d018936b3ffc95606fb5bf3382baa4af9c51fc8dabc8d46b11855e1",
+ "nonce": "dd1c6e339de3d0a0",
+ "seconds": 101.7,
+ "usage": {
+  "completion_tokens": 753,
+  "prompt_tokens": 6903,
+  "total_tokens": 7656,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6903,
+  "prompt_ms": 51480.706,
+  "prompt_per_token_ms": 7.457729393017528,
+  "prompt_per_second": 134.08907018485723,
+  "predicted_n": 753,
+  "predicted_ms": 50121.159,
+  "predicted_per_token_ms": 66.65047739361702,
+  "predicted_per_second": 15.003643471213426
+ },
+ "raw": "{\n  \"what_is_broken\": \"The checker pod is failing due to an incorrect secret key name. The checker container cannot find CHECKER_PASS in the Secret statusbr/statusbr-db because the recent commit changed the key name from CHECKER_PASSWORD to CHECKER_PASS but the checker still references the old key. This causes the checker pod to be unhealthy, leading to the status page returning 500 errors.\",\n  \"evidence\": [\n    {\n      \"section\": \"Recent commits on main\",\n      \"quote\": \"ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name\\n\\n---\\n apps/statusbr/checker.yaml | 2 +-\\n 1 file changed, 1 insertion(+), 1 deletion(-)\\n\\ndiff --git a/apps/statusbr/checker.py\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"checker-cd8d894bc-j55g7: Pending, ready 0/1, ... Ready=False: ContainersNotReady containers with unready status: [checker]\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-15T05:39:53Z Warning Failed Pod/checker-cd8d894bc-j55g7 (x7): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db\"\n    },\n    {\n      \"section\": \"Logs: statusbr/web-54f8db7579-qltc6 (web)\",\n      \"quote\": \"05:39:56Z INFO:     10.42.1.87:47158 - \\\"GET / HTTP/1.1\\\" 500 Internal Server Error\\n  ... \\n05:39:56Z psycopg.OperationalError: connection failed: connection to server at \\\"10.42.0.85\\\", port 5432 failed: \"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the secret key name in the checker pod's environment is shown to be CHECKER_PASSWORD (not CHECKER_PASS), then the diagnosis is wrong.\",\n  \"next_check\": \"kubectl get pods -l app.kubernetes.io/name=checker -o jsonpath='{.items[*].status.containerStatuses[*].name}' | grep checker\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/checker.yaml\",\n    \"old_line\": \"                  key: CHECKER_PASS\",\n    \"new_line\": \"                  key: CHECKER_PASSWORD\",\n    \"why\": \"The recent commit changed the secret key name from CHECKER_PASSWORD to CHECKER_PASS, but the checker still references the old key name. Changing back to CHECKER_PASSWORD aligns with the existing secret definition and the checker's expected environment variable.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The checker pod is failing due to an incorrect secret key name. The checker container cannot find CHECKER_PASS in the Secret statusbr/statusbr-db because the recent commit changed the key name from CHECKER_PASSWORD to CHECKER_PASS but the checker still references the old key. This causes the checker pod to be unhealthy, leading to the status page returning 500 errors.",
+  "evidence": [
+   {
+    "section": "Recent commits on main",
+    "quote": "ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name\n\n---\n apps/statusbr/checker.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/apps/statusbr/checker.py"
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "checker-cd8d894bc-j55g7: Pending, ready 0/1, ... Ready=False: ContainersNotReady containers with unready status: [checker]"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T05:39:53Z Warning Failed Pod/checker-cd8d894bc-j55g7 (x7): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db"
+   },
+   {
+    "section": "Logs: statusbr/web-54f8db7579-qltc6 (web)",
+    "quote": "05:39:56Z INFO:     10.42.1.87:47158 - \"GET / HTTP/1.1\" 500 Internal Server Error\n  ... \n05:39:56Z psycopg.OperationalError: connection failed: connection to server at \"10.42.0.85\", port 5432 failed: "
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the secret key name in the checker pod's environment is shown to be CHECKER_PASSWORD (not CHECKER_PASS), then the diagnosis is wrong.",
+  "next_check": "kubectl get pods -l app.kubernetes.io/name=checker -o jsonpath='{.items[*].status.containerStatuses[*].name}' | grep checker",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/checker.yaml",
+   "old_line": "                  key: CHECKER_PASS",
+   "new_line": "                  key: CHECKER_PASSWORD",
+   "why": "The recent commit changed the secret key name from CHECKER_PASSWORD to CHECKER_PASS, but the checker still references the old key name. Changing back to CHECKER_PASSWORD aligns with the existing secret definition and the checker's expected environment variable."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "The last change Argo CD applied",
+   "quote": "ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name\n\n---\n apps/statusbr/checker.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/apps/statusbr/checker.py",
+   "why": "not found in 'The last change Argo CD applied'"
+  },
+  {
+   "item": 3,
+   "section": "Pods in statusbr",
+   "quote": "checker-cd8d894bc-j55g7: Pending, ready 0/1, ... Ready=False: ContainersNotReady containers with unready status: [checker]",
+   "why": "not found in 'Pods in statusbr'"
+  },
+  {
+   "item": 5,
+   "section": "Logs: statusbr/web-54f8db7579-qltc6 (web)",
+   "quote": "05:39:56Z INFO:     10.42.1.87:47158 - \"GET / HTTP/1.1\" 500 Internal Server Error\n  ... \n05:39:56Z psycopg.OperationalError: connection failed: connection to server at \"10.42.0.85\", port 5432 failed: ",
+   "why": "not found in 'Logs: statusbr/web-54f8db7579-qltc6 (web)'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The checker pod is failing due to an incorrect secret key name. The checker container cannot find CHECKER_PASS in the Secret statusbr/statusbr-db because the recent commit changed the key name from CHECKER_PASSWORD to CHECKER_PASS but the checker still references the old key. This causes the checker pod to be unhealthy, leading to the status page returning 500 errors.",
+  "evidence": [
+   {
+    "section": "Recent commits on main",
+    "quote": "ebbbe8f 2026-12-15T05:38:17+00:00 checker: use the shorter Secret key name"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T05:39:53Z Warning Failed Pod/checker-cd8d894bc-j55g7 (x7): Error: couldn't find key CHECKER_PASS in Secret statusbr/statusbr-db"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the secret key name in the checker pod's environment is shown to be CHECKER_PASSWORD (not CHECKER_PASS), then the diagnosis is wrong.",
+  "next_check": "kubectl get pods -l app.kubernetes.io/name=checker -o jsonpath='{.items[*].status.containerStatuses[*].name}' | grep checker",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/checker.yaml",
+   "old_line": "                  key: CHECKER_PASS",
+   "new_line": "                  key: CHECKER_PASSWORD",
+   "why": "The recent commit changed the secret key name from CHECKER_PASSWORD to CHECKER_PASS, but the checker still references the old key name. Changing back to CHECKER_PASSWORD aligns with the existing secret definition and the checker's expected environment variable."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261215T030820Z-ClusterDNSDown",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "DNS",
+ "seconds": 0.0,
+ "answer": {
+  "what_is_broken": "Cluster DNS is not answering: the CoreDNS deployment wants 0 replicas, which the runbook reads as someone scaled it down. Every name lookup in the cluster fails.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ClusterDNSDown since 2026-12-15T03:07:38.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name."
+   },
+   {
+    "section": "Deployments and StatefulSets in kube-system",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0; images rancher/mirrored-coredns-coredns:1.15.0"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "CoreDNS shows 1 ready replica and lookups still fail.",
+  "next_check": "kubectl -n kube-system get events --sort-by=.lastTimestamp",
+  "fix": {
+   "kind": "command_for_human",
+   "command": "kubectl -n kube-system scale deployment coredns --replicas=1",
+   "why": "Restore service first. k3s manages CoreDNS, not Git, so this is a command for a person, not a pull request."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "Cluster DNS is not answering: the CoreDNS deployment wants 0 replicas, which the runbook reads as someone scaled it down. Every name lookup in the cluster fails.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ClusterDNSDown since 2026-12-15T03:07:38.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name."
+   },
+   {
+    "section": "Deployments and StatefulSets in kube-system",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0; images rancher/mirrored-coredns-coredns:1.15.0"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "CoreDNS shows 1 ready replica and lookups still fail.",
+  "next_check": "kubectl -n kube-system get events --sort-by=.lastTimestamp",
+  "fix": {
+   "kind": "command_for_human",
+   "command": "kubectl -n kube-system scale deployment coredns --replicas=1",
+   "why": "Restore service first. k3s manages CoreDNS, not Git, so this is a command for a person, not a pull request."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

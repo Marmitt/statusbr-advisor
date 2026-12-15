@@ -1,0 +1,86 @@
+{
+ "format": 3,
+ "bundle": "20261215T061409Z-StatusPageDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T11:52:16Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "d425e2190caf2a559b54ede3e62d36a5c3296a419ed9e6b211d11eb617fad031",
+ "nonce": "5bdfd7b8b2ef5b8f",
+ "seconds": 107.3,
+ "usage": {
+  "completion_tokens": 530,
+  "prompt_tokens": 6486,
+  "total_tokens": 7016,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6486,
+  "prompt_ms": 63808.639,
+  "prompt_per_token_ms": 9.83790302189331,
+  "prompt_per_second": 101.64767814590122,
+  "predicted_n": 530,
+  "predicted_ms": 43430.069,
+  "predicted_per_token_ms": 82.0984291115312,
+  "predicted_per_second": 12.18050102568338
+ },
+ "raw": "{\n  \"what_is_broken\": \"Cluster DNS (CoreDNS) is down; DNS resolution fails for 'db' host, causing the web service to get a temporary failure in name resolution (500 error). The StatusPageDown alert is a symptom, and ClusterDNSDown alert confirms DNS is unreachable.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"active ClusterDNSDown since 2026-12-15T06:13:38.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name.\"\n    },\n    {\n      \"section\": \"Runbook: StatusPageDown\",\n      \"quote\": \"DNS answered \\\"no such name\\\" is a failure reason.\"\n    },\n    {\n      \"section\": \"Argo CD\",\n      \"quote\": \"condition ComparisonError: Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unavailable desc = dns: A record lookup error: lookup argocd-repo-server on 10.\"\n    },\n    {\n      \"section\": \"Cluster DNS (CoreDNS)\",\n      \"quote\": \"Deployment coredns: wants 0, ready 0, updated 0, available 0.\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If DNS resolution succeeds (CoreDNS returns valid records) and the web service can connect to db, the diagnosis is wrong.\",\n  \"next_check\": \"Check CoreDNS logs: kubectl -n kube-system get pod -l k8s-app=coredns -o jsonpath='{.status.containerStatuses[0].name}' and verify it's running; also test DNS resolution with `dig db.statusbr.svc.cluster.local` from any node.\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"cefa583 (the commit that changed web.yaml and network policies)\",\n    \"why\": \"The revert undoes the recent changes that may have affected CoreDNS or DNS policies, restoring the previous stable state where DNS was working.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "Cluster DNS (CoreDNS) is down; DNS resolution fails for 'db' host, causing the web service to get a temporary failure in name resolution (500 error). The StatusPageDown alert is a symptom, and ClusterDNSDown alert confirms DNS is unreachable.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active ClusterDNSDown since 2026-12-15T06:13:38.416Z {instance=10.43.0.10:53, job=dns, severity=critical}: Cluster DNS (CoreDNS) is not answering; nothing in the cluster can find anything by name."
+   },
+   {
+    "section": "Runbook: StatusPageDown",
+    "quote": "DNS answered \"no such name\" is a failure reason."
+   },
+   {
+    "section": "Argo CD",
+    "quote": "condition ComparisonError: Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unavailable desc = dns: A record lookup error: lookup argocd-repo-server on 10."
+   },
+   {
+    "section": "Cluster DNS (CoreDNS)",
+    "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0."
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If DNS resolution succeeds (CoreDNS returns valid records) and the web service can connect to db, the diagnosis is wrong.",
+  "next_check": "Check CoreDNS logs: kubectl -n kube-system get pod -l k8s-app=coredns -o jsonpath='{.status.containerStatuses[0].name}' and verify it's running; also test DNS resolution with `dig db.statusbr.svc.cluster.local` from any node.",
+  "fix": {
+   "kind": "revert",
+   "commit": "cefa583 (the commit that changed web.yaml and network policies)",
+   "why": "The revert undoes the recent changes that may have affected CoreDNS or DNS policies, restoring the previous stable state where DNS was working."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": false,
+ "problems": [
+  "fix.commit: a commit hash (7 to 40 hex characters)"
+ ],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "Runbook: StatusPageDown",
+   "quote": "DNS answered \"no such name\" is a failure reason.",
+   "why": "not found in 'Runbook: StatusPageDown'"
+  },
+  {
+   "item": 4,
+   "section": "Cluster DNS (CoreDNS)",
+   "quote": "Deployment coredns: wants 0, ready 0, updated 0, available 0.",
+   "why": "not found in 'Cluster DNS (CoreDNS)'"
+  }
+ ],
+ "shown": null
+}

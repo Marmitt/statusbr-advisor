@@ -1,0 +1,80 @@
+{
+ "format": 3,
+ "bundle": "20261214T212400Z-ResultsStale",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:40:24Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "c59b6f6f007f6bfe450c7453763f23e56065d7adf0611f546f737dd121098505",
+ "nonce": "823e2f15a2dac504",
+ "seconds": 73.2,
+ "usage": {
+  "completion_tokens": 574,
+  "prompt_tokens": 5031,
+  "total_tokens": 5605,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5031,
+  "prompt_ms": 34933.926,
+  "prompt_per_token_ms": 6.9437340488968395,
+  "prompt_per_second": 144.01473226914146,
+  "predicted_n": 574,
+  "predicted_ms": 38211.621,
+  "predicted_per_token_ms": 66.68694764397905,
+  "predicted_per_second": 14.995438167880918
+ },
+ "raw": "{\n  \"what_is_broken\": \"The checker deployment has been scaled down to zero replicas due to the recent commit that changed the checker's replica count from 1 to 0. This means no checker pod is running, so no new check results are being recorded, causing the ResultsStale alert.\",\n  \"evidence\": [\n    {\n      \"section\": \"Recent commits on main\",\n      \"quote\": \"f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"apps/statusbr/checker.yaml | 2 +-\\n  1 file changed, 1 insertion(+), 1 deletion(-)\\n\\n--- a/apps/statusbr/checker.yaml\\n+++ b/apps/statusbr/checker.yaml\\n@@ -6,7 +6,7 @@ metadata:\\n     app.kubernetes.io/n\\u0027\"\n    },\n    {\n      \"section\": \"Deployments and StatefulSets in statusbr\",\n      \"quote\": \"Deployment checker: wants 0, ready 0, updated 0, available 0\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-14T21:11:13Z Normal Killing Pod/checker-6d64994595-9rvfd: Stopping container checker\\n2026-12-14T21:11:13Z Normal SuccessfulDelete ReplicaSet/checker-6d64994595: Deleted pod: checker-6d64994595\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the checker deployment were restarted and had at least one replica running (with logs showing it is ready), then the ResultsStale alert would be resolved.\",\n  \"next_check\": \"kubectl -n statusbr get deployment checker -o jsonpath='{.spec.replicas}'\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"3886991 2026-12-14T19:56:01+00:00 web: use the postgres service name\",\n    \"why\": \"This commit introduced the change to set replicas to 0, which broke the checker. Reverting to the previous revision restores the correct replica count (1).\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The checker deployment has been scaled down to zero replicas due to the recent commit that changed the checker's replica count from 1 to 0. This means no checker pod is running, so no new check results are being recorded, causing the ResultsStale alert.",
+  "evidence": [
+   {
+    "section": "Recent commits on main",
+    "quote": "f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "apps/statusbr/checker.yaml | 2 +-\n  1 file changed, 1 insertion(+), 1 deletion(-)\n\n--- a/apps/statusbr/checker.yaml\n+++ b/apps/statusbr/checker.yaml\n@@ -6,7 +6,7 @@ metadata:\n     app.kubernetes.io/n'"
+   },
+   {
+    "section": "Deployments and StatefulSets in statusbr",
+    "quote": "Deployment checker: wants 0, ready 0, updated 0, available 0"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T21:11:13Z Normal Killing Pod/checker-6d64994595-9rvfd: Stopping container checker\n2026-12-14T21:11:13Z Normal SuccessfulDelete ReplicaSet/checker-6d64994595: Deleted pod: checker-6d64994595"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the checker deployment were restarted and had at least one replica running (with logs showing it is ready), then the ResultsStale alert would be resolved.",
+  "next_check": "kubectl -n statusbr get deployment checker -o jsonpath='{.spec.replicas}'",
+  "fix": {
+   "kind": "revert",
+   "commit": "3886991 2026-12-14T19:56:01+00:00 web: use the postgres service name",
+   "why": "This commit introduced the change to set replicas to 0, which broke the checker. Reverting to the previous revision restores the correct replica count (1)."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": false,
+ "problems": [
+  "fix.commit: a commit hash (7 to 40 hex characters)"
+ ],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "The last change Argo CD applied",
+   "quote": "apps/statusbr/checker.yaml | 2 +-\n  1 file changed, 1 insertion(+), 1 deletion(-)\n\n--- a/apps/statusbr/checker.yaml\n+++ b/apps/statusbr/checker.yaml\n@@ -6,7 +6,7 @@ metadata:\n     app.kubernetes.io/n'",
+   "why": "not found in 'The last change Argo CD applied'"
+  }
+ ],
+ "shown": null
+}

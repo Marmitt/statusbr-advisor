@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261214T200325Z-PodRestartingOften",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "PodRestartingOften fired after a change: commit 3886991 (web: use the postgres service name) was made 7 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodRestartingOften since 2026-12-14T20:02:38.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-786dbc5bb"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "3886991 2026-12-14T19:56:01+00:00 web: use the postgres service name"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T20:01:17Z Warning Unhealthy Pod/web-786dbc5bb8-cmcnk (x62): Startup probe failed: HTTP probe failed with statuscode: 500"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodRestartingOften still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs web-786dbc5bb8-cmcnk -c web --previous",
+  "fix": {
+   "kind": "revert",
+   "commit": "3886991",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "PodRestartingOften fired after a change: commit 3886991 (web: use the postgres service name) was made 7 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodRestartingOften since 2026-12-14T20:02:38.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-786dbc5bb"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "3886991 2026-12-14T19:56:01+00:00 web: use the postgres service name"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T20:01:17Z Warning Unhealthy Pod/web-786dbc5bb8-cmcnk (x62): Startup probe failed: HTTP probe failed with statuscode: 500"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodRestartingOften still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs web-786dbc5bb8-cmcnk -c web --previous",
+  "fix": {
+   "kind": "revert",
+   "commit": "3886991",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

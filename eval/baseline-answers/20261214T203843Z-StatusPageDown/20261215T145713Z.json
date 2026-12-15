@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261214T203843Z-StatusPageDown",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "StatusPageDown fired after a change: commit 9bff525 (web: allow the database on 5433, the port Compose uses) was made 3 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active StatusPageDown since 2026-12-14T20:37:57.336Z {instance=http://traefik.kube-system.svc.cluster.local/, job=page, severity=critical}: The status page is failing for visitors."
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "9bff525 2026-12-14T20:35:52+00:00 web: allow the database on 5433, the port Compose uses"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T20:13:50Z Warning Unhealthy Pod/web-54f8db7579-wx75t: Readiness probe failed: Get \"http://10.42.0.79:8000/healthz\": context deadline exceeded (Client.Timeout exceeded while awaiting headers"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, StatusPageDown still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs deploy/web --tail=50",
+  "fix": {
+   "kind": "revert",
+   "commit": "9bff525",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "StatusPageDown fired after a change: commit 9bff525 (web: allow the database on 5433, the port Compose uses) was made 3 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active StatusPageDown since 2026-12-14T20:37:57.336Z {instance=http://traefik.kube-system.svc.cluster.local/, job=page, severity=critical}: The status page is failing for visitors."
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "9bff525 2026-12-14T20:35:52+00:00 web: allow the database on 5433, the port Compose uses"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T20:13:50Z Warning Unhealthy Pod/web-54f8db7579-wx75t: Readiness probe failed: Get \"http://10.42.0.79:8000/healthz\": context deadline exceeded (Client.Timeout exceeded while awaiting headers"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, StatusPageDown still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs deploy/web --tail=50",
+  "fix": {
+   "kind": "revert",
+   "commit": "9bff525",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

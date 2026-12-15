@@ -1,0 +1,120 @@
+{
+ "format": 3,
+ "bundle": "20261214T223744Z-PodRestartingOften",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:43:39Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "9546d54c8178792981c3eb69522082a03062dcfd14056404b7627cab88166ee8",
+ "nonce": "7dd543c523906222",
+ "seconds": 106.8,
+ "usage": {
+  "completion_tokens": 783,
+  "prompt_tokens": 7082,
+  "total_tokens": 7865,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 7082,
+  "prompt_ms": 52727.304,
+  "prompt_per_token_ms": 7.445256142332674,
+  "prompt_per_second": 134.31371344152168,
+  "predicted_n": 783,
+  "predicted_ms": 53964.437,
+  "predicted_per_token_ms": 69.0082314578005,
+  "predicted_per_second": 14.491024894783948
+ },
+ "raw": "{\n  \"what_is_broken\": \"The web pods are restarting repeatedly due to liveness probe failures. The recent commit changed the liveness probe from checking /healthz to checking /health, but the application does not respond to /health (returns 404). This causes the liveness probe to fail, triggering restarts.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \">> active PodRestartingOften since 2026-12-14T22:37:08.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-865b7b4d7\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"722a3d3 2026-12-14T22:33:24+00:00 web: liveness probe on /health\\n\\n--- apps/statusbr/web.yaml | 2 +-\\n 1 file changed, 1 insertion(+), 1 deletion(-)\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"web-865b7b4d75-72pq4: Running, ready False: ... liveness probe: GET /health port http (initialDelaySeconds=10 periodSeconds=20 timeoutSeconds=5 failureThreshold=3)\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-14T22:37:29Z Warning Unhealthy Pod/web-865b7b4d75-72pq4 (x12): Liveness probe failed: HTTP probe failed with statuscode: 404\"\n    },\n    {\n      \"section\": \"Logs: statusbr/web-865b7b4d75-72pq4 (web)\",\n      \"quote\": \"22:36:55Z INFO:     10.42.0.1:34194 - \\\"GET /health HTTP/1.1\\\" 404 Not Found\\n22:37:30Z INFO:     10.42.0.1:36106 - \\\"GET /health HTTP/1.1\\\" 404 Not Found\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the liveness probe were fixed to check /healthz instead of /health, and the application returns a successful response, the restart count would drop below 3 in 15 minutes, and the alert would clear.\",\n  \"next_check\": \"Check the pod's liveness probe status: `kubectl -n statusbr get pod web-865b7b4d75-72pq4 -o json | jq '.spec.containers[].livenessProbe.httpGet.path'\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/web.yaml\",\n    \"old_line\": \"              path: /health\",\n    \"new_line\": \"              path: /healthz\",\n    \"why\": \"The liveness probe should check the endpoint that returns a successful status (healthz) to avoid false failures. The application responds with 200 on /healthz but 404 on /health, so reverting the probe path resolves the restarts.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The web pods are restarting repeatedly due to liveness probe failures. The recent commit changed the liveness probe from checking /healthz to checking /health, but the application does not respond to /health (returns 404). This causes the liveness probe to fail, triggering restarts.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodRestartingOften since 2026-12-14T22:37:08.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-865b7b4d7"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "722a3d3 2026-12-14T22:33:24+00:00 web: liveness probe on /health\n\n--- apps/statusbr/web.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "web-865b7b4d75-72pq4: Running, ready False: ... liveness probe: GET /health port http (initialDelaySeconds=10 periodSeconds=20 timeoutSeconds=5 failureThreshold=3)"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T22:37:29Z Warning Unhealthy Pod/web-865b7b4d75-72pq4 (x12): Liveness probe failed: HTTP probe failed with statuscode: 404"
+   },
+   {
+    "section": "Logs: statusbr/web-865b7b4d75-72pq4 (web)",
+    "quote": "22:36:55Z INFO:     10.42.0.1:34194 - \"GET /health HTTP/1.1\" 404 Not Found\n22:37:30Z INFO:     10.42.0.1:36106 - \"GET /health HTTP/1.1\" 404 Not Found"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the liveness probe were fixed to check /healthz instead of /health, and the application returns a successful response, the restart count would drop below 3 in 15 minutes, and the alert would clear.",
+  "next_check": "Check the pod's liveness probe status: `kubectl -n statusbr get pod web-865b7b4d75-72pq4 -o json | jq '.spec.containers[].livenessProbe.httpGet.path'",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/web.yaml",
+   "old_line": "              path: /health",
+   "new_line": "              path: /healthz",
+   "why": "The liveness probe should check the endpoint that returns a successful status (healthz) to avoid false failures. The application responds with 200 on /healthz but 404 on /health, so reverting the probe path resolves the restarts."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 3,
+   "section": "Pods in statusbr",
+   "quote": "web-865b7b4d75-72pq4: Running, ready False: ... liveness probe: GET /health port http (initialDelaySeconds=10 periodSeconds=20 timeoutSeconds=5 failureThreshold=3)",
+   "why": "not found in 'Pods in statusbr'"
+  },
+  {
+   "item": 4,
+   "section": "Events in statusbr",
+   "quote": "2026-12-14T22:37:29Z Warning Unhealthy Pod/web-865b7b4d75-72pq4 (x12): Liveness probe failed: HTTP probe failed with statuscode: 404",
+   "why": "not found in 'Events in statusbr'"
+  },
+  {
+   "item": 5,
+   "section": "Logs: statusbr/web-865b7b4d75-72pq4 (web)",
+   "quote": "22:36:55Z INFO:     10.42.0.1:34194 - \"GET /health HTTP/1.1\" 404 Not Found\n22:37:30Z INFO:     10.42.0.1:36106 - \"GET /health HTTP/1.1\" 404 Not Found",
+   "why": "not found in 'Logs: statusbr/web-865b7b4d75-72pq4 (web)'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The web pods are restarting repeatedly due to liveness probe failures. The recent commit changed the liveness probe from checking /healthz to checking /health, but the application does not respond to /health (returns 404). This causes the liveness probe to fail, triggering restarts.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodRestartingOften since 2026-12-14T22:37:08.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-865b7b4d7"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "722a3d3 2026-12-14T22:33:24+00:00 web: liveness probe on /health\n\n--- apps/statusbr/web.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the liveness probe were fixed to check /healthz instead of /health, and the application returns a successful response, the restart count would drop below 3 in 15 minutes, and the alert would clear.",
+  "next_check": "Check the pod's liveness probe status: `kubectl -n statusbr get pod web-865b7b4d75-72pq4 -o json | jq '.spec.containers[].livenessProbe.httpGet.path'",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/web.yaml",
+   "old_line": "              path: /health",
+   "new_line": "              path: /healthz",
+   "why": "The liveness probe should check the endpoint that returns a successful status (healthz) to avoid false failures. The application responds with 200 on /healthz but 404 on /health, so reverting the probe path resolves the restarts."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

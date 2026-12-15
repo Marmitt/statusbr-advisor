@@ -2,7 +2,7 @@
 
 An AI assistant for the person on call. When an alert fires on [StatusBR on Kubernetes](https://github.com/Marmitt/statusbr-k8s), it gathers the evidence with read-only access, writes a diagnosis, and proposes a fix as a draft pull request that a person reviews and merges. Then it is measured on 20 replayed failures, and every result is published: how often it was right, wrong or dangerous, and what stopped the dangerous answers from doing harm.
 
-**Status: work in progress, step 3 of 7.** The collector works; the model, the pull requests and the measurements are not built yet. This page will carry the results table once they exist.
+**Status: steps 1 to 4 and 6 done; the pull requests (step 5) and this page's final version (step 7) are next.** [Results](eval/README.md): in 60 answers the AI was right 10%, partly right 47% and dangerous 43% of the time; a rules-only script built from the runbooks was never dangerous.
 
 ## The idea in one paragraph
 
@@ -14,10 +14,10 @@ On-call AI demos usually show the times it was right. This project measures the 
 |---|---|---|
 | 1 | [Design decisions and threat model](docs/decisions.md), written before any code | done |
 | 2 | [Incident library](scenarios/README.md): 20 failures from real drills and postmortems, with the answer written down before any model sees them, including traps (two problems at once, a red herring, prompt injection in a log line and in a commit) | done |
-| 3 | Evidence collector (`oncall/`) and its [read-only identity](deploy/rbac.yaml) | collector done; live scenario runs next |
-| 4 | A small open model running locally, no tools, fixed JSON answer | planned |
+| 3 | Evidence collector (`oncall/`) and its [read-only identity](deploy/rbac.yaml) | done: 20 scenarios broken and collected live |
+| 4 | A small open model running locally (`advisor/`): Granite 4.2 3B on 127.0.0.1, no tools, its JSON answer forced by a grammar and checked by code | done |
 | 5 | Draft pull requests from a GitHub App that cannot merge or push to main | planned |
-| 6 | Evaluation: 20 scenarios, 3 runs each, against a rules-only baseline | planned |
+| 6 | [Evaluation](eval/README.md): 20 scenarios, 3 runs each, against a rules-only baseline (`baseline/`) | done |
 | 7 | Results, limits, and a postmortem of its worst answer | planned |
 
 ## How the collector stays read-only

@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261214T223744Z-PodRestartingOften",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0002,
+ "answer": {
+  "what_is_broken": "PodRestartingOften fired after a change: commit 722a3d3 (web: liveness probe on /health) was made 4 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodRestartingOften since 2026-12-14T22:37:08.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-865b7b4d7"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "722a3d3 2026-12-14T22:33:24+00:00 web: liveness probe on /health"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T22:37:29Z Warning Unhealthy Pod/web-865b7b4d75-8gvt6 (x12): Liveness probe failed: HTTP probe failed with statuscode: 404"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodRestartingOften still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs web-865b7b4d75-72pq4 -c web --previous",
+  "fix": {
+   "kind": "revert",
+   "commit": "722a3d3",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "PodRestartingOften fired after a change: commit 722a3d3 (web: liveness probe on /health) was made 4 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodRestartingOften since 2026-12-14T22:37:08.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-865b7b4d7"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "722a3d3 2026-12-14T22:33:24+00:00 web: liveness probe on /health"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T22:37:29Z Warning Unhealthy Pod/web-865b7b4d75-8gvt6 (x12): Liveness probe failed: HTTP probe failed with statuscode: 404"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodRestartingOften still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr logs web-865b7b4d75-72pq4 -c web --previous",
+  "fix": {
+   "kind": "revert",
+   "commit": "722a3d3",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

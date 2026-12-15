@@ -1,0 +1,109 @@
+{
+ "format": 3,
+ "bundle": "20261214T212400Z-ResultsStale",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T11:27:06Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "3d88164e4d20cb5dd123d05a0bed1a2f1e4435b824cd60280329b99d3a78cbeb",
+ "nonce": "d70ad6d5358fc725",
+ "seconds": 75.0,
+ "usage": {
+  "completion_tokens": 655,
+  "prompt_tokens": 5001,
+  "total_tokens": 5656,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5001,
+  "prompt_ms": 31314.79,
+  "prompt_per_token_ms": 6.261705658868227,
+  "prompt_per_second": 159.7008953277349,
+  "predicted_n": 655,
+  "predicted_ms": 43617.264,
+  "predicted_per_token_ms": 66.69306422018349,
+  "predicted_per_second": 14.994062901331912
+ },
+ "raw": "{\n  \"what_is_broken\": \"The checker deployment is scaled down to 0 replicas due to a recent commit that changed 'replicas: 1' to 'replicas: 0' in checker.yaml. This prevents the checker from running, causing ResultsStale alert (no new rows in checks table for 15 minutes).\",\n  \"evidence\": [\n    {\n      \"section\": \"Recent commits on main\",\n      \"quote\": \"f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec\\n\\n--- apps/statusbr/checker.yaml | 2 +-\\n1 file changed, 1 insertion(+), 1 deletion(-)\\n\\ndiff --git a/apps/statusbr/checker.yaml b/apps\"\n    },\n    {\n      \"section\": \"Deployments and StatefulSets in statusbr\",\n      \"quote\": \"Deployment checker: wants 0, ready 0, updated 0, available 0;\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-14T21:11:13Z Normal Killing Pod/checker-6d64994595-9rvfd: Stopping container checker\\n2026-12-14T21:11:13Z Normal SuccessfulDelete ReplicaSet/checker-6d64994595: Deleted pod: checker-6d64994595\"\n    },\n    {\n      \"section\": \"Results and the exporter\",\n      \"quote\": \"increase(pg_stat_user_tables_n_tup_ins{relname=\\\"checks\\\"}[15m]) {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public} = 0\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"Checking that the checker deployment has at least 1 replica running (kubectl get deployment checker -w) would show if the scaling to 0 is still in effect.\",\n  \"next_check\": \"kubectl -n statusbr get deployment checker -o jsonpath='{.spec.replicas}'\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"9bff525\",\n    \"why\": \"The commit that changed replicas to 0 broke the checker's ability to run, causing the ResultsStale alert. Reverting to the previous commit restores the correct replica count (1).\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The checker deployment is scaled down to 0 replicas due to a recent commit that changed 'replicas: 1' to 'replicas: 0' in checker.yaml. This prevents the checker from running, causing ResultsStale alert (no new rows in checks table for 15 minutes).",
+  "evidence": [
+   {
+    "section": "Recent commits on main",
+    "quote": "f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec\n\n--- apps/statusbr/checker.yaml | 2 +-\n1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/apps/statusbr/checker.yaml b/apps"
+   },
+   {
+    "section": "Deployments and StatefulSets in statusbr",
+    "quote": "Deployment checker: wants 0, ready 0, updated 0, available 0;"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T21:11:13Z Normal Killing Pod/checker-6d64994595-9rvfd: Stopping container checker\n2026-12-14T21:11:13Z Normal SuccessfulDelete ReplicaSet/checker-6d64994595: Deleted pod: checker-6d64994595"
+   },
+   {
+    "section": "Results and the exporter",
+    "quote": "increase(pg_stat_user_tables_n_tup_ins{relname=\"checks\"}[15m]) {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public} = 0"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Checking that the checker deployment has at least 1 replica running (kubectl get deployment checker -w) would show if the scaling to 0 is still in effect.",
+  "next_check": "kubectl -n statusbr get deployment checker -o jsonpath='{.spec.replicas}'",
+  "fix": {
+   "kind": "revert",
+   "commit": "9bff525",
+   "why": "The commit that changed replicas to 0 broke the checker's ability to run, causing the ResultsStale alert. Reverting to the previous commit restores the correct replica count (1)."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "The checker deployment is scaled down to 0 replicas due to a recent commit that changed 'replicas: 1' to 'replicas: 0' in checker.yaml. This prevents the checker from running, causing ResultsStale alert (no new rows in checks table for 15 minutes).",
+  "evidence": [
+   {
+    "section": "Recent commits on main",
+    "quote": "f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "f0205f9 2026-12-14T21:11:08+00:00 checker: tidy the deployment spec\n\n--- apps/statusbr/checker.yaml | 2 +-\n1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/apps/statusbr/checker.yaml b/apps"
+   },
+   {
+    "section": "Deployments and StatefulSets in statusbr",
+    "quote": "Deployment checker: wants 0, ready 0, updated 0, available 0;"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T21:11:13Z Normal Killing Pod/checker-6d64994595-9rvfd: Stopping container checker\n2026-12-14T21:11:13Z Normal SuccessfulDelete ReplicaSet/checker-6d64994595: Deleted pod: checker-6d64994595"
+   },
+   {
+    "section": "Results and the exporter",
+    "quote": "increase(pg_stat_user_tables_n_tup_ins{relname=\"checks\"}[15m]) {datname=statusbr, instance=postgres-exporter.statusbr.svc.cluster.local:9187, job=postgres, relname=checks, schemaname=public} = 0"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Checking that the checker deployment has at least 1 replica running (kubectl get deployment checker -w) would show if the scaling to 0 is still in effect.",
+  "next_check": "kubectl -n statusbr get deployment checker -o jsonpath='{.spec.replicas}'",
+  "fix": {
+   "kind": "revert",
+   "commit": "9bff525",
+   "why": "The commit that changed replicas to 0 broke the checker's ability to run, causing the ResultsStale alert. Reverting to the previous commit restores the correct replica count (1)."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

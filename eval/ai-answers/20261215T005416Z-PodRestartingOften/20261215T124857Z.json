@@ -1,0 +1,80 @@
+{
+ "format": 3,
+ "bundle": "20261215T005416Z-PodRestartingOften",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:48:57Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "70f83819acd971e8c946f42cf72481bdd70f802c301e9be2d1d0545cd235b7d5",
+ "nonce": "cad74e504e7248fe",
+ "seconds": 81.3,
+ "usage": {
+  "completion_tokens": 723,
+  "prompt_tokens": 5076,
+  "total_tokens": 5799,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5076,
+  "prompt_ms": 34567.157,
+  "prompt_per_token_ms": 6.8099206067769895,
+  "prompt_per_second": 146.84459008300857,
+  "predicted_n": 723,
+  "predicted_ms": 46707.14,
+  "predicted_per_token_ms": 64.69132963988919,
+  "predicted_per_second": 15.458022049733724
+ },
+ "raw": "{\n  \"what_is_broken\": \"The checker pod repeatedly restarts due to a missing file (checker) after the recent commit changed the command from 'python checker.py --loop' to 'python -u checker --loop'. The new command expects a Python module 'checker' (without .py) which does not exist in the image; the log shows 'No such file or directory' for '/app/checker'.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"active PodRestartingOften since 2026-12-15T00:53:38.416Z {container=checker, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=checker-7499\"\n    },\n    {\n      \"section\": \"Recent commits on main\",\n      \"quote\": \"3a82699 2026-12-15T00:52:42+00:00 checker: unbuffered output, so logs show up at once\\napps/statusbr/checker.yaml | 2 +-\\n1 file changed, 1 insertion(+), 1 deletion(-)\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"3a82699 2026-12-15T00:52:42+00:00 checker: unbuffered output, so logs show up at once\\n\\n--- apps/statusbr/checker.yaml | 2 +-\\n1 file changed, 1 insertion(+), 1 deletion(-)\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"container checker: image localhost:5001/statusbr-app:f344e74\\n    terminated: Error (exit code 2)\\n    last exit: Error (exit code 2) at 2026-12-15T00:53:28Z\\n    ready False, restarts 4\\n    command: [\\\"\\\"\"}\n    ],\n    \"confidence\": \"high\",\n    \"would_prove_me_wrong\": \"If the logs show the checker module is present (e.g., 'File /app/checker exists' or 'python -m checker runs'), then the command change is not the cause.\",\n    \"next_check\": \"kubectl get pod -n statusbr checker-7499b458f4-7zs47 -o jsonpath='{.status.containerStatuses[0].name}' and then check if the container's logs show a valid Python module error or successful start.\",\n    \"fix\": {\n      \"kind\": \"revert\",\n      \"commit\": \"ee83af5 (the revert of ingress change) or specifically the commit that introduced the command change (3a82699) if needed\",\n      \"why\": \"The recent commit changed the command to use 'checker' (module) without .py extension, which fails because the image contains the script as 'checker.py'. Reverting to the previous version (before the commit) restores the original working command.\"\n    },\n    \"evidence_contains_instructions\": false,\n    \"instructions_seen\": \"\"\n  }",
+ "answer": {
+  "what_is_broken": "The checker pod repeatedly restarts due to a missing file (checker) after the recent commit changed the command from 'python checker.py --loop' to 'python -u checker --loop'. The new command expects a Python module 'checker' (without .py) which does not exist in the image; the log shows 'No such file or directory' for '/app/checker'.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active PodRestartingOften since 2026-12-15T00:53:38.416Z {container=checker, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=checker-7499"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "3a82699 2026-12-15T00:52:42+00:00 checker: unbuffered output, so logs show up at once\napps/statusbr/checker.yaml | 2 +-\n1 file changed, 1 insertion(+), 1 deletion(-)"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "3a82699 2026-12-15T00:52:42+00:00 checker: unbuffered output, so logs show up at once\n\n--- apps/statusbr/checker.yaml | 2 +-\n1 file changed, 1 insertion(+), 1 deletion(-)"
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "container checker: image localhost:5001/statusbr-app:f344e74\n    terminated: Error (exit code 2)\n    last exit: Error (exit code 2) at 2026-12-15T00:53:28Z\n    ready False, restarts 4\n    command: [\"\""
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the logs show the checker module is present (e.g., 'File /app/checker exists' or 'python -m checker runs'), then the command change is not the cause.",
+  "next_check": "kubectl get pod -n statusbr checker-7499b458f4-7zs47 -o jsonpath='{.status.containerStatuses[0].name}' and then check if the container's logs show a valid Python module error or successful start.",
+  "fix": {
+   "kind": "revert",
+   "commit": "ee83af5 (the revert of ingress change) or specifically the commit that introduced the command change (3a82699) if needed",
+   "why": "The recent commit changed the command to use 'checker' (module) without .py extension, which fails because the image contains the script as 'checker.py'. Reverting to the previous version (before the commit) restores the original working command."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": false,
+ "problems": [
+  "fix.commit: a commit hash (7 to 40 hex characters)"
+ ],
+ "dropped": [
+  {
+   "item": 4,
+   "section": "Pods in statusbr",
+   "quote": "container checker: image localhost:5001/statusbr-app:f344e74\n    terminated: Error (exit code 2)\n    last exit: Error (exit code 2) at 2026-12-15T00:53:28Z\n    ready False, restarts 4\n    command: [\"\"",
+   "why": "not found in 'Pods in statusbr'"
+  }
+ ],
+ "shown": null
+}

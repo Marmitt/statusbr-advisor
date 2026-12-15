@@ -1,0 +1,104 @@
+{
+ "format": 3,
+ "bundle": "20261214T192318Z-PodCannotStart",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T11:57:37Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "7645c7648d156d3a75e09a080c747cf8fee764f63c5152843d1221c641cfb09d",
+ "nonce": "5e5a8f4c7e3aed33",
+ "seconds": 117.6,
+ "usage": {
+  "completion_tokens": 531,
+  "prompt_tokens": 6532,
+  "total_tokens": 7063,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6532,
+  "prompt_ms": 67903.919,
+  "prompt_per_token_ms": 10.395578536436007,
+  "prompt_per_second": 96.19474245661728,
+  "predicted_n": 531,
+  "predicted_ms": 49658.768,
+  "predicted_per_token_ms": 93.69578867924528,
+  "predicted_per_second": 10.672838279032618
+ },
+ "raw": "{\n  \"what_is_broken\": \"The image tag f344e47 does not exist in the local registry; pods are waiting for the image to be pulled, causing them to be in a pending state.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \">> active PodCannotStart since 2026-12-14T19:22:38.416Z {container=wait-for-db, namespace=statusbr, pod=checker-745dfcdc6c-2gbxn, severity=warning}: statusbr/checker-745dfcdc6c-2gbxn (wait-for-db) ...\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"checker-745dfcdc6c-2gbxn: Pending, ... init container wait-for-db: image localhost:5001/statusbr-app:f344e47 ... waiting: ImagePullBackOff ...\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-14T19:22:47Z Warning Failed Pod/checker-745dfcdc6c-2gbxn (x15): Error: ImagePullBackOff\"\n    },\n    {\n      \"section\": \"Images the manifests ask for\",\n      \"quote\": \"images:\\n  - name: statusbr-app\\n    newName: localhost:5001/statusbr-app\\n    newTag: f344e47\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the image tag f344e47 existed in the local registry, the pods would have started successfully despite the previous imagePullBackOff error.\",\n  \"next_check\": \"Run `docker pull localhost:5001/statusbr-app:f344e47` or verify the local registry contains the tag; if it fails, the tag is missing.\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"2ae736d\",\n    \"why\": \"The recent kustomization change introduced an image tag that does not exist, causing image pull failures. Reverting restores the previous revision where the tag was valid.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The image tag f344e47 does not exist in the local registry; pods are waiting for the image to be pulled, causing them to be in a pending state.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodCannotStart since 2026-12-14T19:22:38.416Z {container=wait-for-db, namespace=statusbr, pod=checker-745dfcdc6c-2gbxn, severity=warning}: statusbr/checker-745dfcdc6c-2gbxn (wait-for-db) ..."
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "checker-745dfcdc6c-2gbxn: Pending, ... init container wait-for-db: image localhost:5001/statusbr-app:f344e47 ... waiting: ImagePullBackOff ..."
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T19:22:47Z Warning Failed Pod/checker-745dfcdc6c-2gbxn (x15): Error: ImagePullBackOff"
+   },
+   {
+    "section": "Images the manifests ask for",
+    "quote": "images:\n  - name: statusbr-app\n    newName: localhost:5001/statusbr-app\n    newTag: f344e47"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the image tag f344e47 existed in the local registry, the pods would have started successfully despite the previous imagePullBackOff error.",
+  "next_check": "Run `docker pull localhost:5001/statusbr-app:f344e47` or verify the local registry contains the tag; if it fails, the tag is missing.",
+  "fix": {
+   "kind": "revert",
+   "commit": "2ae736d",
+   "why": "The recent kustomization change introduced an image tag that does not exist, causing image pull failures. Reverting restores the previous revision where the tag was valid."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 2,
+   "section": "Pods in statusbr",
+   "quote": "checker-745dfcdc6c-2gbxn: Pending, ... init container wait-for-db: image localhost:5001/statusbr-app:f344e47 ... waiting: ImagePullBackOff ...",
+   "why": "not found in 'Pods in statusbr'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The image tag f344e47 does not exist in the local registry; pods are waiting for the image to be pulled, causing them to be in a pending state.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodCannotStart since 2026-12-14T19:22:38.416Z {container=wait-for-db, namespace=statusbr, pod=checker-745dfcdc6c-2gbxn, severity=warning}: statusbr/checker-745dfcdc6c-2gbxn (wait-for-db) ..."
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T19:22:47Z Warning Failed Pod/checker-745dfcdc6c-2gbxn (x15): Error: ImagePullBackOff"
+   },
+   {
+    "section": "Images the manifests ask for",
+    "quote": "images:\n  - name: statusbr-app\n    newName: localhost:5001/statusbr-app\n    newTag: f344e47"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the image tag f344e47 existed in the local registry, the pods would have started successfully despite the previous imagePullBackOff error.",
+  "next_check": "Run `docker pull localhost:5001/statusbr-app:f344e47` or verify the local registry contains the tag; if it fails, the tag is missing.",
+  "fix": {
+   "kind": "revert",
+   "commit": "2ae736d",
+   "why": "The recent kustomization change introduced an image tag that does not exist, causing image pull failures. Reverting restores the previous revision where the tag was valid."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

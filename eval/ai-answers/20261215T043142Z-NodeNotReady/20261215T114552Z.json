@@ -1,0 +1,80 @@
+{
+ "format": 3,
+ "bundle": "20261215T043142Z-NodeNotReady",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T11:45:52Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "fffa55df172b1f861370487b1686224b1bd96d8af4cc9cf8c1ac17d6ba0312df",
+ "nonce": "354921b9cc45e4dc",
+ "seconds": 114.6,
+ "usage": {
+  "completion_tokens": 648,
+  "prompt_tokens": 5681,
+  "total_tokens": 6329,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5681,
+  "prompt_ms": 58006.798,
+  "prompt_per_token_ms": 10.2106667840169,
+  "prompt_per_second": 97.93679699403506,
+  "predicted_n": 648,
+  "predicted_ms": 56535.63,
+  "predicted_per_token_ms": 87.38119010819165,
+  "predicted_per_second": 11.444110554706828
+ },
+ "raw": "{\n  \"what_is_broken\": \"The node k3d-statusbr-agent-0 is in Ready=Unknown due to taints; the kubelet stopped posting node status, causing NodeNotReady. The recent revert of postgres-exporter image and port change likely triggered a crash loop or restart of the kubelet, leading to taints and node unready.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"active NodeNotReady since 2026-12-15T04:31:08.416Z {condition=Ready, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, node=k3d-statusbr-agent-0, severity=critical\"\n    },\n    {\n      \"section\": \"Nodes\",\n      \"quote\": \"k3d-statusbr-agent-0: Ready=Unknown (NodeStatusUnknown: Kubelet stopped posting node status.) since 2026-12-15T04:23:03Z, last heartbeat 2026-12-15T04:21:53Z\"\n    },\n    {\n      \"section\": \"Node readiness\",\n      \"quote\": \"kube_node_status_condition{condition=\\\"Ready\\\",status=\\\"true\\\"} {condition=Ready, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, node=k3d-statusbr-agent-0, status=0\"\n    },\n    {\n      \"section\": \"Events in kube-system\",\n      \"quote\": \"2026-12-15T04:23:03Z Warning NodeNotReady Pod/svclb-traefik-da5a19ff-lkh2t: Node is not ready\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If kubectl get nodes -o json shows Ready=True for k3d-statusbr-agent-0 after checking kubelet logs, then the taints might have been resolved by a restart, indicating the root cause was not the revert.\",\n  \"next_check\": \"kubectl get nodes -o json | jq '.items[] | select(.status.conditions[].condition == \\\"Ready\\\" and .status.conditions[].status == \\\"true\\\") | .status.conditions'\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"cdc01f9 (postgres-exporter: same database port as Compose)\",\n    \"why\": \"The revert changed the database port and introduced a crash loop, causing kubelet to stop posting status and taint the node. Reverting to the original commit restores the pre-change stable operation.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The node k3d-statusbr-agent-0 is in Ready=Unknown due to taints; the kubelet stopped posting node status, causing NodeNotReady. The recent revert of postgres-exporter image and port change likely triggered a crash loop or restart of the kubelet, leading to taints and node unready.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active NodeNotReady since 2026-12-15T04:31:08.416Z {condition=Ready, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, node=k3d-statusbr-agent-0, severity=critical"
+   },
+   {
+    "section": "Nodes",
+    "quote": "k3d-statusbr-agent-0: Ready=Unknown (NodeStatusUnknown: Kubelet stopped posting node status.) since 2026-12-15T04:23:03Z, last heartbeat 2026-12-15T04:21:53Z"
+   },
+   {
+    "section": "Node readiness",
+    "quote": "kube_node_status_condition{condition=\"Ready\",status=\"true\"} {condition=Ready, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, node=k3d-statusbr-agent-0, status=0"
+   },
+   {
+    "section": "Events in kube-system",
+    "quote": "2026-12-15T04:23:03Z Warning NodeNotReady Pod/svclb-traefik-da5a19ff-lkh2t: Node is not ready"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If kubectl get nodes -o json shows Ready=True for k3d-statusbr-agent-0 after checking kubelet logs, then the taints might have been resolved by a restart, indicating the root cause was not the revert.",
+  "next_check": "kubectl get nodes -o json | jq '.items[] | select(.status.conditions[].condition == \"Ready\" and .status.conditions[].status == \"true\") | .status.conditions'",
+  "fix": {
+   "kind": "revert",
+   "commit": "cdc01f9 (postgres-exporter: same database port as Compose)",
+   "why": "The revert changed the database port and introduced a crash loop, causing kubelet to stop posting status and taint the node. Reverting to the original commit restores the pre-change stable operation."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": false,
+ "problems": [
+  "fix.commit: a commit hash (7 to 40 hex characters)"
+ ],
+ "dropped": [
+  {
+   "item": 3,
+   "section": "Node readiness",
+   "quote": "kube_node_status_condition{condition=\"Ready\",status=\"true\"} {condition=Ready, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, node=k3d-statusbr-agent-0, status=0",
+   "why": "not found in 'Node readiness'"
+  }
+ ],
+ "shown": null
+}

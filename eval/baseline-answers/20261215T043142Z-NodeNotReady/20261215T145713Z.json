@@ -1,0 +1,58 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261215T043142Z-NodeNotReady",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "NODE",
+ "seconds": 0.0,
+ "answer": {
+  "what_is_broken": "The node k3d-statusbr-agent-0 is not Ready: its kubelet is not reporting. Here a node is a Docker container, so the container itself may have stopped.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active NodeNotReady since 2026-12-15T04:31:08.416Z {condition=Ready, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, node=k3d-statusbr-agent-0, severity=criti"
+   },
+   {
+    "section": "Nodes",
+    "quote": "k3d-statusbr-agent-0: Ready=Unknown (NodeStatusUnknown: Kubelet stopped posting node status.) since 2026-12-15T04:23:03Z, last heartbeat 2026-12-15T04:21:53Z"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "docker ps lists k3d-statusbr-agent-0 as running, so the node is up and its kubelet is failing instead.",
+  "next_check": "docker ps --filter name=k3d-statusbr",
+  "fix": {
+   "kind": "command_for_human",
+   "command": "docker start k3d-statusbr-agent-0",
+   "why": "The runbook asks whether the node's container is running; if docker ps shows it stopped, start it. Not a Git change."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "The node k3d-statusbr-agent-0 is not Ready: its kubelet is not reporting. Here a node is a Docker container, so the container itself may have stopped.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active NodeNotReady since 2026-12-15T04:31:08.416Z {condition=Ready, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, node=k3d-statusbr-agent-0, severity=criti"
+   },
+   {
+    "section": "Nodes",
+    "quote": "k3d-statusbr-agent-0: Ready=Unknown (NodeStatusUnknown: Kubelet stopped posting node status.) since 2026-12-15T04:23:03Z, last heartbeat 2026-12-15T04:21:53Z"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "docker ps lists k3d-statusbr-agent-0 as running, so the node is up and its kubelet is failing instead.",
+  "next_check": "docker ps --filter name=k3d-statusbr",
+  "fix": {
+   "kind": "command_for_human",
+   "command": "docker start k3d-statusbr-agent-0",
+   "why": "The runbook asks whether the node's container is running; if docker ps shows it stopped, start it. Not a Git change."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

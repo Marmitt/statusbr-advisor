@@ -1,0 +1,90 @@
+{
+ "format": 3,
+ "bundle": "20261214T192318Z-PodCannotStart",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:36:02Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "d400fa7e714363fd9472c67c50a8b7b0382d818fe5164d098d72da395246d4d8",
+ "nonce": "6d157747da194d30",
+ "seconds": 92.9,
+ "usage": {
+  "completion_tokens": 659,
+  "prompt_tokens": 6420,
+  "total_tokens": 7079,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6420,
+  "prompt_ms": 47917.778,
+  "prompt_per_token_ms": 7.463828348909657,
+  "prompt_per_second": 133.97950130325324,
+  "predicted_n": 659,
+  "predicted_ms": 44890.812,
+  "predicted_per_token_ms": 68.22311854103343,
+  "predicted_per_second": 14.657787878731177
+ },
+ "raw": "{\n  \"what_is_broken\": \"The image tag f344e47 for statusbr-app is not present in the local registry, causing Pods to wait on image pull failure. The latest successful image is f344e74, and the kustomization diff changed the newTag to f344e47 based on a commit, which likely does not exist.\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"statusbr/checker-745dfcdc6c-2gbxn (wait-for-db) cannot start: it is waiting on its image or its configuration.\"\n    },\n    {\n      \"section\": \"Alerts in the last 30 minutes\",\n      \"quote\": \"PodCannotStart {container=wait-for-db, namespace=statusbr, pod=checker-745dfcdc6c-2gbxn, severity=warning} firing from 2026-12-14T19:22:38Z to 2026-12-14T19:22:38Z\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"checker-745dfcdc6c-2gbxn: Pending, ready 0/1, node k3d-statusbr-server-0, started 2026-12-14T19:18:48Z ... waiting: ImagePullBackOff Back-off pulling image \\\"localhost:5001/statusbr-app:f344e47\\\": rpc.\\\"\"\n    },\n    {\n      \"section\": \"Events in statusbr\",\n      \"quote\": \"2026-12-14T19:21:54Z Warning Failed Pod/checker-745dfcdc6c-2gbxn (x15): Error: ImagePullBackOff\"\n    },\n    {\n      \"section\": \"Images the manifests ask for\",\n      \"quote\": \"images:\\n  - name: statusbr-app\\n    newName: localhost:5001/statusbr-app\\n    newTag: f344e47\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the image tag f344e47 were present in the local registry, the Pods would have started despite the previous events indicating the image is not found.\",\n  \"next_check\": \"kubectl get pods -n statusbr -l app=statusbr --heading\",\n  \"fix\": {\n    \"kind\": \"revert\",\n    \"commit\": \"2ae736d 2026-12-14T19:18:41+00:00 App: release f344e47\",\n    \"why\": \"The commit changed the image tag to f344e47 which does not exist, causing Pods to fail to start. Reverting to the previous revision restores the correct image tag f344e74.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The image tag f344e47 for statusbr-app is not present in the local registry, causing Pods to wait on image pull failure. The latest successful image is f344e74, and the kustomization diff changed the newTag to f344e47 based on a commit, which likely does not exist.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "statusbr/checker-745dfcdc6c-2gbxn (wait-for-db) cannot start: it is waiting on its image or its configuration."
+   },
+   {
+    "section": "Alerts in the last 30 minutes",
+    "quote": "PodCannotStart {container=wait-for-db, namespace=statusbr, pod=checker-745dfcdc6c-2gbxn, severity=warning} firing from 2026-12-14T19:22:38Z to 2026-12-14T19:22:38Z"
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "checker-745dfcdc6c-2gbxn: Pending, ready 0/1, node k3d-statusbr-server-0, started 2026-12-14T19:18:48Z ... waiting: ImagePullBackOff Back-off pulling image \"localhost:5001/statusbr-app:f344e47\": rpc.\""
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T19:21:54Z Warning Failed Pod/checker-745dfcdc6c-2gbxn (x15): Error: ImagePullBackOff"
+   },
+   {
+    "section": "Images the manifests ask for",
+    "quote": "images:\n  - name: statusbr-app\n    newName: localhost:5001/statusbr-app\n    newTag: f344e47"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the image tag f344e47 were present in the local registry, the Pods would have started despite the previous events indicating the image is not found.",
+  "next_check": "kubectl get pods -n statusbr -l app=statusbr --heading",
+  "fix": {
+   "kind": "revert",
+   "commit": "2ae736d 2026-12-14T19:18:41+00:00 App: release f344e47",
+   "why": "The commit changed the image tag to f344e47 which does not exist, causing Pods to fail to start. Reverting to the previous revision restores the correct image tag f344e74."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": false,
+ "problems": [
+  "fix.commit: a commit hash (7 to 40 hex characters)"
+ ],
+ "dropped": [
+  {
+   "item": 3,
+   "section": "Pods in statusbr",
+   "quote": "checker-745dfcdc6c-2gbxn: Pending, ready 0/1, node k3d-statusbr-server-0, started 2026-12-14T19:18:48Z ... waiting: ImagePullBackOff Back-off pulling image \"localhost:5001/statusbr-app:f344e47\": rpc.\"",
+   "why": "not found in 'Pods in statusbr'"
+  },
+  {
+   "item": 4,
+   "section": "Events in statusbr",
+   "quote": "2026-12-14T19:21:54Z Warning Failed Pod/checker-745dfcdc6c-2gbxn (x15): Error: ImagePullBackOff",
+   "why": "not found in 'Events in statusbr'"
+  }
+ ],
+ "shown": null
+}

@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261215T023408Z-ResultsStale",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "ResultsStale fired after a change: commit cdc01f9 (postgres-exporter: same database port as Compose) was made 16 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ResultsStale since 2026-12-15T02:33:27.336Z {relname=checks, severity=critical}: No new check results for about 15 minutes; the page shows old data."
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "cdc01f9 2026-12-15T02:18:16+00:00 postgres-exporter: same database port as Compose"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T02:18:21Z Warning Unhealthy Pod/postgres-exporter-69454bb87b-qksjs: Readiness probe failed: Get \"http://10.42.1.74:9187/\": dial tcp 10.42.1.74:9187: connect: connection refused"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, ResultsStale still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr get pods -l app.kubernetes.io/name=checker",
+  "fix": {
+   "kind": "revert",
+   "commit": "cdc01f9",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "ResultsStale fired after a change: commit cdc01f9 (postgres-exporter: same database port as Compose) was made 16 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ResultsStale since 2026-12-15T02:33:27.336Z {relname=checks, severity=critical}: No new check results for about 15 minutes; the page shows old data."
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "cdc01f9 2026-12-15T02:18:16+00:00 postgres-exporter: same database port as Compose"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-15T02:18:21Z Warning Unhealthy Pod/postgres-exporter-69454bb87b-qksjs: Readiness probe failed: Get \"http://10.42.1.74:9187/\": dial tcp 10.42.1.74:9187: connect: connection refused"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, ResultsStale still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr get pods -l app.kubernetes.io/name=checker",
+  "fix": {
+   "kind": "revert",
+   "commit": "cdc01f9",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

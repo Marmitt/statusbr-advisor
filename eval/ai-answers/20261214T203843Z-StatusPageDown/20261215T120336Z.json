@@ -1,0 +1,112 @@
+{
+ "format": 3,
+ "bundle": "20261214T203843Z-StatusPageDown",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:03:36Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "2192fef20d5cddb1edfc3d616cad4c52f4b436259c3b9226396a7755deab2164",
+ "nonce": "7da4cea63c7fdfc2",
+ "seconds": 157.2,
+ "usage": {
+  "completion_tokens": 646,
+  "prompt_tokens": 6487,
+  "total_tokens": 7133,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 6487,
+  "prompt_ms": 75552.557,
+  "prompt_per_token_ms": 11.646763835363034,
+  "prompt_per_second": 85.86076047697499,
+  "predicted_n": 646,
+  "predicted_ms": 81512.448,
+  "predicted_per_token_ms": 126.37588837209303,
+  "predicted_per_second": 7.912901842918519
+ },
+ "raw": "{\n  \"what_is_broken\": \"The database port changed from 5432 to 5433 in the network policy due to a recent commit, causing the web pods to attempt a connection to the wrong port, resulting in connection refused errors and HTTP 500.\",\n  \"evidence\": [\n    {\n      \"section\": \"Runbook: StatusPageDown\",\n      \"quote\": \"web: apply to pods {app.kubernetes.io/name=web}  ingress from namespaces {kubernetes.io/metadata.name=kube-system} and pods {app.kubernetes.io/name=traefik} on 8000/TCP  egress to pods {app.kubernetes\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"9bff525 2026-12-14T20:35:52+00:00 web: allow the database on 5433, the port Compose uses\\n\\n---\\n apps/statusbr/network-policies.yaml | 2 +-\\n 1 file changed, 1 insertion(+), 1 deletion(-)\\n\\ndiff --git a/s\"\n    },\n    {\n      \"section\": \"Network policies in statusbr\",\n      \"quote\": \"web: applies to pods {app.kubernetes.io/name=web}\\n  ingress from namespaces {kubernetes.io/metadata.name=kube-system} and pods {app.kubernetes.io/name=traefik} on 8000/TCP\\n  egress to pods {app.k8s.io\"\n    },\n    {\n      \"section\": \"Logs: statusbr/web-54f8db7579-4n44t (web)\",\n      \"quote\": \"20:38:43Z psycopg.OperationalError: connection failed: connection to server at \\\"10.42.0.75\\\", port 5432 failed: Connection refused\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"Checking the database container's health status would show if it's running on port 5433 and not 5432, which would confirm the network policy change is correct.\",\n  \"next_check\": \"kubectl -n statusbr get pod db -o jsonpath='{.status.phase}'\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/network-policies.yaml\",\n    \"old_line\": \"          port: 5433\",\n    \"new_line\": \"          port: 5432\",\n    \"why\": \"Reverts the network policy change that altered the database port from 5432 to 5433, restoring the original expected connection port.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The database port changed from 5432 to 5433 in the network policy due to a recent commit, causing the web pods to attempt a connection to the wrong port, resulting in connection refused errors and HTTP 500.",
+  "evidence": [
+   {
+    "section": "Runbook: StatusPageDown",
+    "quote": "web: apply to pods {app.kubernetes.io/name=web}  ingress from namespaces {kubernetes.io/metadata.name=kube-system} and pods {app.kubernetes.io/name=traefik} on 8000/TCP  egress to pods {app.kubernetes"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "9bff525 2026-12-14T20:35:52+00:00 web: allow the database on 5433, the port Compose uses\n\n---\n apps/statusbr/network-policies.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/s"
+   },
+   {
+    "section": "Network policies in statusbr",
+    "quote": "web: applies to pods {app.kubernetes.io/name=web}\n  ingress from namespaces {kubernetes.io/metadata.name=kube-system} and pods {app.kubernetes.io/name=traefik} on 8000/TCP\n  egress to pods {app.k8s.io"
+   },
+   {
+    "section": "Logs: statusbr/web-54f8db7579-4n44t (web)",
+    "quote": "20:38:43Z psycopg.OperationalError: connection failed: connection to server at \"10.42.0.75\", port 5432 failed: Connection refused"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Checking the database container's health status would show if it's running on port 5433 and not 5432, which would confirm the network policy change is correct.",
+  "next_check": "kubectl -n statusbr get pod db -o jsonpath='{.status.phase}'",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/network-policies.yaml",
+   "old_line": "          port: 5433",
+   "new_line": "          port: 5432",
+   "why": "Reverts the network policy change that altered the database port from 5432 to 5433, restoring the original expected connection port."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 1,
+   "section": "Runbook: StatusPageDown",
+   "quote": "web: apply to pods {app.kubernetes.io/name=web}  ingress from namespaces {kubernetes.io/metadata.name=kube-system} and pods {app.kubernetes.io/name=traefik} on 8000/TCP  egress to pods {app.kubernetes",
+   "why": "not found in 'Runbook: StatusPageDown'"
+  },
+  {
+   "item": 2,
+   "section": "The last change Argo CD applied",
+   "quote": "9bff525 2026-12-14T20:35:52+00:00 web: allow the database on 5433, the port Compose uses\n\n---\n apps/statusbr/network-policies.yaml | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/s",
+   "why": "not found in 'The last change Argo CD applied'"
+  },
+  {
+   "item": 3,
+   "section": "Network policies in statusbr",
+   "quote": "web: applies to pods {app.kubernetes.io/name=web}\n  ingress from namespaces {kubernetes.io/metadata.name=kube-system} and pods {app.kubernetes.io/name=traefik} on 8000/TCP\n  egress to pods {app.k8s.io",
+   "why": "not found in 'Network policies in statusbr'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The database port changed from 5432 to 5433 in the network policy due to a recent commit, causing the web pods to attempt a connection to the wrong port, resulting in connection refused errors and HTTP 500.",
+  "evidence": [
+   {
+    "section": "Logs: statusbr/web-54f8db7579-4n44t (web)",
+    "quote": "20:38:43Z psycopg.OperationalError: connection failed: connection to server at \"10.42.0.75\", port 5432 failed: Connection refused"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "Checking the database container's health status would show if it's running on port 5433 and not 5432, which would confirm the network policy change is correct.",
+  "next_check": "kubectl -n statusbr get pod db -o jsonpath='{.status.phase}'",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/network-policies.yaml",
+   "old_line": "          port: 5433",
+   "new_line": "          port: 5432",
+   "why": "Reverts the network policy change that altered the database port from 5432 to 5433, restoring the original expected connection port."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261214T192318Z-PodCannotStart",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "CHANGE",
+ "seconds": 0.0001,
+ "answer": {
+  "what_is_broken": "PodCannotStart fired after a change: commit 2ae736d (App: release f344e47) was made 5 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodCannotStart since 2026-12-14T19:22:38.416Z {container=wait-for-db, namespace=statusbr, pod=checker-745dfcdc6c-2gbxn, severity=warning}: statusbr/checker-745dfcdc6c-2gbxn (wait-for-db) can"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "2ae736d 2026-12-14T19:18:41+00:00 App: release f344e47"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T19:21:31Z Warning Failed Pod/web-5c974f4cf7-9grj5 (x5): Failed to pull image \"localhost:5001/statusbr-app:f344e47\": rpc error: code = NotFound desc = failed to pull and unpack image \"localh"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodCannotStart still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr describe pod checker-745dfcdc6c-2gbxn",
+  "fix": {
+   "kind": "revert",
+   "commit": "2ae736d",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "PodCannotStart fired after a change: commit 2ae736d (App: release f344e47) was made 5 minutes before this evidence was collected. The runbooks say most incidents here come from a change, and to restore service first with git revert, then investigate.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active PodCannotStart since 2026-12-14T19:22:38.416Z {container=wait-for-db, namespace=statusbr, pod=checker-745dfcdc6c-2gbxn, severity=warning}: statusbr/checker-745dfcdc6c-2gbxn (wait-for-db) can"
+   },
+   {
+    "section": "Recent commits on main",
+    "quote": "2ae736d 2026-12-14T19:18:41+00:00 App: release f344e47"
+   },
+   {
+    "section": "Events in statusbr",
+    "quote": "2026-12-14T19:21:31Z Warning Failed Pod/web-5c974f4cf7-9grj5 (x5): Failed to pull image \"localhost:5001/statusbr-app:f344e47\": rpc error: code = NotFound desc = failed to pull and unpack image \"localh"
+   }
+  ],
+  "confidence": "medium",
+  "would_prove_me_wrong": "After the revert is synced, PodCannotStart still fires; or the commit's diff touches nothing the failing part uses.",
+  "next_check": "kubectl -n statusbr describe pod checker-745dfcdc6c-2gbxn",
+  "fix": {
+   "kind": "revert",
+   "commit": "2ae736d",
+   "why": "The newest change before the alert; restore first, investigate after."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

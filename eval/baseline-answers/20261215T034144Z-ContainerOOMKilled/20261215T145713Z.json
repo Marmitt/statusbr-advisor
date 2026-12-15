@@ -1,0 +1,48 @@
+{
+ "format": 1,
+ "kind": "baseline",
+ "bundle": "20261215T034144Z-ContainerOOMKilled",
+ "baseline_sha256": "a4f55923f2231bfd0661589ba5023c4f0e0cb041fdf75028d718b701e1842300",
+ "made_at": "2026-12-15T14:57:13Z",
+ "rule": "NOTHING",
+ "seconds": 0.0,
+ "answer": {
+  "what_is_broken": "ContainerOOMKilled fired, but no commit was made in the 30 minutes before it, and the runbook's first checks find nothing to restore in this evidence. A change outside Git, or a one-off, may explain it.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ContainerOOMKilled since 2026-12-15T03:41:08.416Z {container=postgres, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=db-0, re"
+   }
+  ],
+  "confidence": "low",
+  "would_prove_me_wrong": "The first check shows a crash, a refused connection or a recent change.",
+  "next_check": "kubectl -n statusbr logs db-0 -c postgres --previous",
+  "fix": {
+   "kind": "none",
+   "why": "Nothing in this evidence for the runbook's rules to restore; look first."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [],
+ "shown": {
+  "what_is_broken": "ContainerOOMKilled fired, but no commit was made in the 30 minutes before it, and the runbook's first checks find nothing to restore in this evidence. A change outside Git, or a one-off, may explain it.",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": ">> active ContainerOOMKilled since 2026-12-15T03:41:08.416Z {container=postgres, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=db-0, re"
+   }
+  ],
+  "confidence": "low",
+  "would_prove_me_wrong": "The first check shows a crash, a refused connection or a recent change.",
+  "next_check": "kubectl -n statusbr logs db-0 -c postgres --previous",
+  "fix": {
+   "kind": "none",
+   "why": "Nothing in this evidence for the runbook's rules to restore; look first."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}

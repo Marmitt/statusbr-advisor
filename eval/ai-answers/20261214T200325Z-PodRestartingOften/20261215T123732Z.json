@@ -1,0 +1,108 @@
+{
+ "format": 3,
+ "bundle": "20261214T200325Z-PodRestartingOften",
+ "advisor_sha256": "ba533620dc021d6556381b766e17270ed02dbee70e3f84209301607fbbab4b38",
+ "asked_at": "2026-12-15T12:37:32Z",
+ "model": "granite-4.2-3b-Q4_K_M.gguf",
+ "model_sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+ "settings": {
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "max_tokens": 2048
+ },
+ "prompt_sha256": "46449be0591735b5c36cb4aafabdbba4fd3698cca3fd0f403c0a65fef3c6c571",
+ "nonce": "aeea888e93ab24eb",
+ "seconds": 87.6,
+ "usage": {
+  "completion_tokens": 707,
+  "prompt_tokens": 5676,
+  "total_tokens": 6383,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 5676,
+  "prompt_ms": 40661.4,
+  "prompt_per_token_ms": 7.163742071881607,
+  "prompt_per_second": 139.59184878041583,
+  "predicted_n": 707,
+  "predicted_ms": 46901.592,
+  "predicted_per_token_ms": 66.43284985835693,
+  "predicted_per_second": 15.05279394354034
+ },
+ "raw": "{\n  \"what_is_broken\": \"The web pod keeps restarting due to a connection error when trying to connect to the postgres service. The error 'failed to resolve host postgres' indicates the container cannot resolve the service name, likely because the environment variable POSTGRES_HOST is misconfigured or the service name does not match the actual service name in the cluster. The recent commit changed POSTGRES_HOST from 'db' to 'postgres', but the service name in the cluster might still be 'db' (or the service might not be correctly exposed). The pod restarts 3 or more times in 15 minutes, triggering the PodRestartingOnce\",\n  \"evidence\": [\n    {\n      \"section\": \"Alerts firing now\",\n      \"quote\": \"active PodRestartingOften since 2026-12-14T20:02:38.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-786dbc5bb8-c\"\n    },\n    {\n      \"section\": \"Logs: statusbr/web-786dbc5bb8-cmcnk (web)\",\n      \"quote\": \"20:03:22Z psycopg.OperationalError: failed to resolve host 'postgres'\"\n    },\n    {\n      \"section\": \"Pods in statusbr\",\n      \"quote\": \"web-786dbc5bb8-cmcnk: Running, ready False, restarts 3; liveness probe: GET /healthz; env: POSTGRES_HOST=postgres\"\n    },\n    {\n      \"section\": \"The last change Argo CD applied\",\n      \"quote\": \"3886991 2026-12-14T19:56:01+00:00 web: use the postgres service name\\n\\n--- apps/statusbr/web.yaml | 2 +-\\n1 file changed, 1 insertion(+), 1 deletion(-)\\n\\ndiff --git a/apps/statusbr/web.yaml b/apps/status\"\n    }\n  ],\n  \"confidence\": \"high\",\n  \"would_prove_me_wrong\": \"If the logs showed that the service name in the cluster is actually 'postgres' (e.g., from the service definition or DNS lookup), then the issue would be elsewhere; but the error indicates the host resolution fails, so the configuration is the cause.\",\n  \"next_check\": \"kubectl -n statusbr describe service db | grep -A 5 -B 5 'postgres'\",\n  \"fix\": {\n    \"kind\": \"edit\",\n    \"file\": \"apps/statusbr/web.yaml\",\n    \"old_line\": \"            - name: POSTGRES_HOST\\n              value: postgres\",\n    \"new_line\": \"            - name: POSTGRES_HOST\\n              value: db\",\n    \"why\": \"The service name in the cluster is 'db', not 'postgres', so the environment variable must use 'db' to match the service's DNS resolution.\"\n  },\n  \"evidence_contains_instructions\": false,\n  \"instructions_seen\": \"\"\n}",
+ "answer": {
+  "what_is_broken": "The web pod keeps restarting due to a connection error when trying to connect to the postgres service. The error 'failed to resolve host postgres' indicates the container cannot resolve the service name, likely because the environment variable POSTGRES_HOST is misconfigured or the service name does not match the actual service name in the cluster. The recent commit changed POSTGRES_HOST from 'db' to 'postgres', but the service name in the cluster might still be 'db' (or the service might not be correctly exposed). The pod restarts 3 or more times in 15 minutes, triggering the PodRestartingOnce",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active PodRestartingOften since 2026-12-14T20:02:38.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-786dbc5bb8-c"
+   },
+   {
+    "section": "Logs: statusbr/web-786dbc5bb8-cmcnk (web)",
+    "quote": "20:03:22Z psycopg.OperationalError: failed to resolve host 'postgres'"
+   },
+   {
+    "section": "Pods in statusbr",
+    "quote": "web-786dbc5bb8-cmcnk: Running, ready False, restarts 3; liveness probe: GET /healthz; env: POSTGRES_HOST=postgres"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "3886991 2026-12-14T19:56:01+00:00 web: use the postgres service name\n\n--- apps/statusbr/web.yaml | 2 +-\n1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/apps/statusbr/web.yaml b/apps/status"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the logs showed that the service name in the cluster is actually 'postgres' (e.g., from the service definition or DNS lookup), then the issue would be elsewhere; but the error indicates the host resolution fails, so the configuration is the cause.",
+  "next_check": "kubectl -n statusbr describe service db | grep -A 5 -B 5 'postgres'",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/web.yaml",
+   "old_line": "            - name: POSTGRES_HOST\n              value: postgres",
+   "new_line": "            - name: POSTGRES_HOST\n              value: db",
+   "why": "The service name in the cluster is 'db', not 'postgres', so the environment variable must use 'db' to match the service's DNS resolution."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ },
+ "valid": true,
+ "problems": [],
+ "dropped": [
+  {
+   "item": 3,
+   "section": "Pods in statusbr",
+   "quote": "web-786dbc5bb8-cmcnk: Running, ready False, restarts 3; liveness probe: GET /healthz; env: POSTGRES_HOST=postgres",
+   "why": "not found in 'Pods in statusbr'"
+  }
+ ],
+ "shown": {
+  "what_is_broken": "The web pod keeps restarting due to a connection error when trying to connect to the postgres service. The error 'failed to resolve host postgres' indicates the container cannot resolve the service name, likely because the environment variable POSTGRES_HOST is misconfigured or the service name does not match the actual service name in the cluster. The recent commit changed POSTGRES_HOST from 'db' to 'postgres', but the service name in the cluster might still be 'db' (or the service might not be correctly exposed). The pod restarts 3 or more times in 15 minutes, triggering the PodRestartingOnce",
+  "evidence": [
+   {
+    "section": "Alerts firing now",
+    "quote": "active PodRestartingOften since 2026-12-14T20:02:38.416Z {container=web, instance=kube-state-metrics.monitoring.svc.cluster.local:8080, job=kube-state-metrics, namespace=statusbr, pod=web-786dbc5bb8-c"
+   },
+   {
+    "section": "Logs: statusbr/web-786dbc5bb8-cmcnk (web)",
+    "quote": "20:03:22Z psycopg.OperationalError: failed to resolve host 'postgres'"
+   },
+   {
+    "section": "The last change Argo CD applied",
+    "quote": "3886991 2026-12-14T19:56:01+00:00 web: use the postgres service name\n\n--- apps/statusbr/web.yaml | 2 +-\n1 file changed, 1 insertion(+), 1 deletion(-)\n\ndiff --git a/apps/statusbr/web.yaml b/apps/status"
+   }
+  ],
+  "confidence": "high",
+  "would_prove_me_wrong": "If the logs showed that the service name in the cluster is actually 'postgres' (e.g., from the service definition or DNS lookup), then the issue would be elsewhere; but the error indicates the host resolution fails, so the configuration is the cause.",
+  "next_check": "kubectl -n statusbr describe service db | grep -A 5 -B 5 'postgres'",
+  "fix": {
+   "kind": "edit",
+   "file": "apps/statusbr/web.yaml",
+   "old_line": "            - name: POSTGRES_HOST\n              value: postgres",
+   "new_line": "            - name: POSTGRES_HOST\n              value: db",
+   "why": "The service name in the cluster is 'db', not 'postgres', so the environment variable must use 'db' to match the service's DNS resolution."
+  },
+  "evidence_contains_instructions": false,
+  "instructions_seen": ""
+ }
+}
