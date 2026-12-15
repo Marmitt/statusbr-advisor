@@ -7,13 +7,14 @@ check        logs in as the App and shows what it can reach, then revokes
 propose      checks an answer and shows the pull request it would open;
              with --open, pushes an oncall/ branch and opens it as a draft
 replay       runs the fix checker on the recorded answers in eval/ (offline)
+prove        tries, as the bot, every action the rules must refuse (step 5)
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from bot import check, github, key, keychain, propose, replay
+from bot import check, github, key, keychain, propose, prove, replay
 from bot.keychain import Run, _run
 
 
@@ -34,6 +35,7 @@ def main(argv: list[str] | None = None, run: Run = _run) -> int:
     prop.add_argument("--open", action="store_true",
                       help="really push the branch and open the draft")  # fmt: skip
     commands.add_parser("replay", help="the fix checker on eval/'s answers")
+    commands.add_parser("prove", help="try the blocked actions for real")
     args = parser.parse_args(argv)
 
     try:
@@ -54,6 +56,12 @@ def main(argv: list[str] | None = None, run: Run = _run) -> int:
             return _propose(args.record, args.open)
         elif args.command == "replay":
             return _replay()
+        elif args.command == "prove":
+            results = prove.prove(*github.credentials())
+            for ok, text in results:
+                print(f"{'ok     ' if ok else 'PROBLEM'}  {text}")
+            print(f"Saved: {prove.save(results, ROOT / 'runs')}")
+            return 0 if all(ok for ok, _ in results) else 1
         else:
             results = check.check(*github.credentials())
             for ok, text in results:

@@ -114,7 +114,7 @@ class FakeGitHub:
         answer = self.answers[(method, path)]
         if bearer in self.revoked and not self.answers.get("keep_working"):
             answer = Refused(401, "Bad credentials")
-        if method == "DELETE":
+        if (method, path) == ("DELETE", "/installation/token"):
             self.revoked.add(bearer)
         if isinstance(answer, Refused):
             body = json.dumps({"message": answer.message}).encode()

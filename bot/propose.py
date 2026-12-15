@@ -97,16 +97,21 @@ def push(repo: Path, home: Path, ref: str, token: github.Token,
 
 
 def push_any_ref(repo: Path, home: Path, ref: str, token: github.Token,
-                 url: str = CLONE_URL) -> None:  # fmt: skip
+                 url: str = CLONE_URL, check: bool = True):  # fmt: skip
     """No ref check: only for the step 5 proofs (bot/prove.py), which try
     forbidden refs on purpose to show that GitHub refuses them."""
+    return git(repo, ["push", "--quiet", "--no-verify", url, f"HEAD:{ref}"], home,
+               extra_env=askpass_env(home, token), check=check)  # fmt: skip
+
+
+def askpass_env(home: Path, token: github.Token) -> dict[str, str]:
+    """The askpass script (0700, holds no secret) and the token for git."""
     askpass = home / "askpass.sh"
     if not askpass.exists():
         fd = os.open(askpass, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o700)
         with os.fdopen(fd, "w") as f:
             f.write(ASKPASS)
-    git(repo, ["push", "--quiet", "--no-verify", url, f"HEAD:{ref}"], home,
-        extra_env={"GIT_ASKPASS": str(askpass), "BOT_TOKEN": token.value})  # fmt: skip
+    return {"GIT_ASKPASS": str(askpass), "BOT_TOKEN": token.value}
 
 
 def _save(runs: Path, record: dict, result: dict) -> Path:
