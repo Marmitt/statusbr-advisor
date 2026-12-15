@@ -112,3 +112,5 @@ def test_sheets_are_private_files(tmp_path):
     sheet.write_all(root, root / "out")
     assert stat.S_IMODE((root / "out").stat().st_mode) == 0o700
     assert stat.S_IMODE((root / "out" / "S01.md").stat().st_mode) == 0o600
+    # letters.json maps each letter back to its run: it unblinds the sheet
+    assert stat.S_IMODE((root / "out" / "letters.json").stat().st_mode) == 0o600

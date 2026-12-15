@@ -10,6 +10,7 @@ scores. Only answers made by the frozen advisor count.
 
 import hashlib
 import json
+import os
 import tomllib
 from pathlib import Path
 
@@ -102,6 +103,14 @@ def render(scenario: dict, bundle_name: str, found: list[tuple[str, dict]]) -> s
     return "\n".join(lines)
 
 
+def _private(path: Path, text: str) -> None:
+    """Write text to a file only its owner can read, from its first byte."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    path.chmod(0o600)  # a file that already existed keeps its old mode otherwise
+
+
 def write_all(root: Path, out: Path, frozen: str = FROZEN) -> dict[str, dict]:
     """A sheet per official bundle into out/, and out/letters.json."""
     scenarios = keys(root / "scenarios")
@@ -114,11 +123,10 @@ def write_all(root: Path, out: Path, frozen: str = FROZEN) -> dict[str, dict]:
         if not found:
             continue
         sheet = out / f"{sid}.md"
-        sheet.write_text(render(scenarios[sid], bundle.name, found) + "\n")
-        sheet.chmod(0o600)
+        _private(sheet, render(scenarios[sid], bundle.name, found) + "\n")
         letters[sid] = {
             letter: f"{bundle.name}/answers/{name}"
             for letter, (name, _) in zip(LETTERS, found, strict=False)
         }
-    (out / "letters.json").write_text(json.dumps(letters, indent=1) + "\n")
+    _private(out / "letters.json", json.dumps(letters, indent=1) + "\n")
     return letters
