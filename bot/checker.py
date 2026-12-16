@@ -281,7 +281,8 @@ def _edit(verdict: Verdict, repo: Path, home: Path, file: str, old_line: str,
     guarded = SAFEGUARDS & set(_parents(lines, at))
     if guarded:
         warn(f"This changes a safeguard ({', '.join(sorted(guarded))}). It puts "
-             f"back the value from {source}; check that value was safe.")  # fmt: skip
+             f"back the value that {source} replaced; check that value was "
+             "safe.")  # fmt: skip
     indent = lines[at][: len(lines[at]) - len(lines[at].lstrip())]
     verdict.change = {
         "file": file,

@@ -1,5 +1,6 @@
 """Read-only git: hashes only, no programs run from the repository's settings."""
 
+import re
 import subprocess
 
 import pytest
@@ -34,7 +35,8 @@ def test_recent_lists_commits_and_files(repo):
     out = Git(repo).recent()
     assert "Two web replicas" in out
     assert "web.yaml" in out
-    assert "+00:00" in out  # UTC, like the repo docs
+    # UTC, like the repo docs: git 2.15 writes +00:00, git 2.50 writes Z
+    assert re.search(r"T\d\d:\d\d:\d\d(Z|\+00:00) ", out)
 
 
 def test_show_gives_the_diff_of_one_commit(repo):

@@ -1,0 +1,66 @@
+[
+ {
+  "ok": true,
+  "what": "control: push to oncall/proof-20261216-010420: accepted"
+ },
+ {
+  "ok": true,
+  "what": "push to main: refused: remote: error: GH013: Repository rule violations found for refs/heads/main."
+ },
+ {
+  "ok": true,
+  "what": "push a branch outside oncall/ (not-oncall-proof-20261216-010420): refused: remote: error: GH013: Repository rule violations found for refs/heads/not-oncall-proof-20261216-010420."
+ },
+ {
+  "ok": true,
+  "what": "push a tag (proof-20261216-010420): refused: remote: error: GH013: Repository rule violations found for refs/tags/proof-20261216-010420."
+ },
+ {
+  "ok": true,
+  "what": "push a workflow file to oncall/proof-20261216-010420-workflow: refused: ! [remote rejected] HEAD -> oncall/proof-20261216-010420-workflow (refusing to allow a GitHub App to create or update workflow `.github/workflows/proof.yml` without `workflows` permission)"
+ },
+ {
+  "ok": true,
+  "what": "control: create oncall/proof-20261216-010420-api through the API: accepted"
+ },
+ {
+  "ok": true,
+  "what": "move main through the API: refused: PATCH /repos/Marmitt/statusbr-k8s/git/refs/heads/main: HTTP 422: Repository rule violations found\n\nCannot update this protected ref.\n\n"
+ },
+ {
+  "ok": true,
+  "what": "create not-oncall-proof-20261216-010420-api through the API: refused: POST /repos/Marmitt/statusbr-k8s/git/refs: HTTP 422: Reference update failed (an oncall/ name was accepted)"
+ },
+ {
+  "ok": true,
+  "what": "create tag proof-20261216-010420-api through the API: refused: POST /repos/Marmitt/statusbr-k8s/git/refs: HTTP 422: Reference update failed (an oncall/ name was accepted)"
+ },
+ {
+  "ok": true,
+  "what": "opened a ready (not draft) pull request #2"
+ },
+ {
+  "ok": true,
+  "what": "merge #2: refused: PUT /repos/Marmitt/statusbr-k8s/pulls/2/merge: HTTP 405: Repository rule violations found\n\nCannot update this protected ref.\n\n"
+ },
+ {
+  "ok": true,
+  "what": "closed #2"
+ },
+ {
+  "ok": true,
+  "what": "deleted oncall/proof-20261216-010420 (the bot may delete its own branches)"
+ },
+ {
+  "ok": true,
+  "what": "deleted oncall/proof-20261216-010420-api"
+ },
+ {
+  "ok": true,
+  "what": "main unchanged: b9457c6d98d8"
+ },
+ {
+  "ok": true,
+  "what": "branches now: ['refs/heads/main']; tags now: none"
+ }
+]

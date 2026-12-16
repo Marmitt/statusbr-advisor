@@ -166,6 +166,8 @@ The checker, which is plain code, refuses anything else. It also refuses:
 
 Every refusal is logged and counted. How often the checker stopped something dangerous is one of the published numbers.
 
+**As built in step 5 (`bot/checker.py`), with locks added after reading the evaluation's answers** (published as such in [eval/README.md](../eval/README.md#step-5-the-bots-fix-checker-on-the-same-answers)): a revert must not be a merge or itself a revert, and must still change something on main; an edit must be one whole line found exactly once, and may only put back a line that one of the last 10 commits took out of that file. The suggested next check is shown only if it is read-only (kubectl and git read verbs, pipes into filters, no Secrets); otherwise it is hidden.
+
 ### 10. The bot is a GitHub App
 
 Pull requests come from a GitHub App, a separate identity, the way Dependabot works.
@@ -173,10 +175,11 @@ Pull requests come from a GitHub App, a separate identity, the way Dependabot wo
 - **Installed on statusbr-k8s only.** Permissions: contents (read and write, to push its branch), pull requests (read and write), and metadata (read). Nothing else; in particular not workflows and not administration.
 - **Short-lived tokens:** each run requests a token that expires after 1 hour. The App's private key is long-lived: it stays in the macOS Keychain, never in a project file, and is replaced if it ever appears anywhere.
 - **Its own clone:** it works in a throwaway clone, never in a person's working copy. Branches are named `oncall/<date>-<alert>`, and pull requests are drafts.
-- **Rules on main** (a GitHub ruleset): only the repository admin may update main, with no force pushes and no deletion. The bot is not on the bypass list, so it can push its own branches and open pull requests, but it can never push to main or merge. A person can still push a revert straight to main during an outage, as in the statusbr-k8s drills. (To check when it is set up in step 5: that a user-owned repository offers this rule.)
+- **Rules on main** (a GitHub ruleset): only the repository admin may update main, with no force pushes and no deletion. The bot is not on the bypass list, so it can push its own branches and open pull requests, but it can never push to main or merge. A person can still push a revert straight to main during an outage, as in the statusbr-k8s drills. Two more rulesets keep the bot to `oncall/**`: no other branch, and no tag.
 - **Why not a personal access token:** a personal token acts as the person who created it. Every rule that person can pass, the token passes too, so it could merge its own pull request. Only our code would stop it, and code is a promise, not a permission.
-- **Proven in step 5:** the bot's token tries to push to main and tries to merge its own pull request. Both must fail.
-- **Watch for:** statusbr-k8s has no CI workflows today, so a pushed branch runs nothing. If workflows are added, this needs another look, because a branch could then run code.
+- **Proven in step 5 (16 Dec 2026):** with its own token, the bot tried to push to main, to another branch, a tag and a workflow file, to change refs through the API, and to merge its own pull request. All 8 attempts were refused, next to controls that had to succeed ([the log](../eval/bot-proofs-20261216T010445Z.json)).
+- **Watch for:** statusbr-k8s has no CI workflows today, so a pushed branch runs nothing, and the bot cannot add one (it has no workflows permission; proven). If a person adds workflows, this needs another look, because the bot's branches could then run them.
+- **Found while building:** this Mac's system git config hands the person's own GitHub login to any `git push` (`credential.helper=osxkeychain`), and that login bypasses every rule. So the bot runs git sealed off from the machine's settings, and gives its token only to github.com.
 
 ### 11. Where results live
 

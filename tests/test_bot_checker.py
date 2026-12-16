@@ -243,6 +243,7 @@ def test_an_edit_that_puts_back_a_removed_line_is_proposed(work):
     assert verdict.change["restores"].startswith(h["probe"][:7])
     assert verdict.change["new"] == "              path: /healthz"  # indent kept
     assert any("safeguard (livenessProbe)" in w for w in verdict.warnings)
+    assert any("puts back the value that " in w for w in verdict.warnings)
     text = (repo / "apps/statusbr/web.yaml").read_text()
     assert text.count("path: /healthz") == 2 and "path: /health\n" not in text
 
