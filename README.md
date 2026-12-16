@@ -25,19 +25,10 @@ The conclusion, from these numbers: turn the runbook into code first, let an AI 
 
 ## How it works
 
-```mermaid
-flowchart TD
-    alert["Alert fires<br/>Prometheus and Alertmanager on the playground"] --> start["A person starts a run"]
-    start --> collect["1. Collector<br/>read-only Kubernetes identity, 10-minute token"]
-    collect --> bundle[("Evidence bundle<br/>redacted, at most 32 KB, kept on the laptop")]
-    bundle --> model["2. Local model<br/>Granite 4.2 3B on 127.0.0.1<br/>no tools, answer forced into fixed JSON"]
-    model --> check1["3. Answer checker<br/>right shape, every quote really in the bundle"]
-    check1 --> check2["4. Fix checker, in the bot<br/>revert and edit rules, read-only next check"]
-    check2 --> pr["5. Draft pull request<br/>GitHub App, oncall/ branches only"]
-    pr --> review{"A person reviews"}
-    review -- merges --> argo["Argo CD applies it"]
-    review -- closes --> nothing["Nothing changes"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
+  <img alt="How it works: an alert fires in the playground cluster. On the laptop, offline: 1 collect the evidence with a read-only identity, 2 diagnose with a local model that has no tools, 3 check the answer, 4 check the fix. Only the pull request leaves the laptop: 5 a GitHub App opens a draft pull request, a person reviews it and merges or closes it, and Argo CD applies what is on main." src="docs/architecture-light.svg" width="100%">
+</picture>
 
 1. **Collect** (`oncall/`). With the cluster running, the collector reads what the runbook for that alert asks for: the alert, its runbook entry, Argo CD's last sync, recent commits, pods, events, logs and a few Prometheus queries. It redacts anything that looks like a secret, makes invisible characters visible, caps the size, lists what it could not collect ("unknown" is not "fine"), and saves the bundle in a private folder. It takes under 3 seconds.
 2. **Diagnose** (`advisor/`). With Docker quit, to free memory, a 4-bit Granite 4.2 3B model runs under llama.cpp on 127.0.0.1. It gets the bundle and nothing else: no tools, no network. A grammar forces its output into one JSON shape: what is broken, the evidence (quoted), confidence, what would prove it wrong, the next check, and a typed fix (no change, a command for a person, a revert, or a one-line edit).
