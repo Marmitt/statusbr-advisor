@@ -200,3 +200,10 @@ def test_an_invalid_bundle_is_refused(tmp_path):
     (tmp_path / "bundle.json").write_text(json.dumps(b))
     with pytest.raises(run.Refused):
         run.run(tmp_path)
+
+
+def test_the_baseline_in_the_repo_is_the_frozen_one():
+    # Every scored baseline answer says this hash (tag baseline-v1).
+    from scoring import sheet
+
+    assert run.code_sha256() == sheet.BASELINE

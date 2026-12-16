@@ -13,6 +13,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from common.clean import visible
 from oncall.collect import ALERTS, collect
 from oncall.gitread import Git
 from oncall.kube import Kube, Refused
@@ -78,7 +79,7 @@ def main(argv=None) -> int:
     try:
         bundle = collect(args.alert, Kube(args.kubeconfig), Web(), Git(args.repo))
     except Refused as e:
-        print(f"REFUSED: {e}", file=sys.stderr)
+        print(f"REFUSED: {visible(e)}", file=sys.stderr)
         return 2
     bundle["collector"] = provenance()
     path = write_bundle(bundle, args.out)

@@ -22,6 +22,7 @@ import os
 import re
 from pathlib import Path
 
+from advisor import answer
 from bot import checker, github, pr
 from bot.gitenv import git, sealed_home
 from bot.github import _OPENER, OWNER, REPO, Urlopen
@@ -32,11 +33,16 @@ BOT_EMAIL = "statusbr-advisor-bot[bot]@users.noreply.github.com"
 BRANCH = re.compile(r"^oncall/\d{8}-\d{6}-[A-Za-z][A-Za-z0-9]{0,62}$")
 WHEN = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 MODEL = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+FOLDER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")  # runs/<time>-<alert>
+# git asks for a username, then a password: the token is the password. It is
+# given only to the two prompts git shows for github.com itself; any other
+# host (a redirect, a changed remote) gets nothing, and the push fails.
 ASKPASS = """#!/bin/sh
-# git asks for a username, then a password: the token is the password.
 case "$1" in
-  Username*) echo x-access-token ;;
-  *) printf '%s\\n' "$BOT_TOKEN" ;;
+  "Username for 'https://github.com': ") echo x-access-token ;;
+  "Password for 'https://x-access-token@github.com': ") printf '%s\\n' "$BOT_TOKEN" ;;
+  *) exit 1 ;;
 esac
 """
 
@@ -49,13 +55,25 @@ def _load(record_path: Path, runs: Path) -> tuple[dict, dict]:
     record = json.loads(record_path.read_text())
     if not record.get("valid") or not record.get("shown"):
         raise ProposeError("this answer was refused by the advisor's checker")
+    if not FOLDER.match(str(record.get("bundle", ""))):
+        raise ProposeError("the record's bundle is not a plain folder name")
     bundle = json.loads((runs / record["bundle"] / "bundle.json").read_text())
+    # The record says "valid", but a file can be edited: check again, with the
+    # advisor's own checker, that the answer has its shape and that every
+    # quote it shows is really in this bundle.
+    problems, dropped = answer.check(record["shown"], bundle)
+    if problems or dropped:
+        first = (problems or [f"quote {d['item']}: {d['why']}" for d in dropped])[0]
+        raise ProposeError(f"the answer fails the advisor's check again: {first}")
     if not pr.ALERT.match(str(bundle.get("alert", ""))):
         raise ProposeError("the bundle's alert name is not a plain name")
     if not WHEN.match(str(bundle.get("collected_at", ""))):
         raise ProposeError("the bundle's time is not a plain UTC time")
     if not MODEL.match(str(record.get("model", ""))):
         raise ProposeError("the record's model name is not a plain name")
+    for field in ("model_sha256", "advisor_sha256"):
+        if not SHA256.match(str(record.get(field, ""))):
+            raise ProposeError(f"the record's {field} is not a SHA-256 hash")
     return record, bundle
 
 

@@ -112,6 +112,8 @@ class FakeGitHub:
         body = json.loads(request.data) if request.data else None
         self.requests.append((method, path, bearer, body))
         answer = self.answers[(method, path)]
+        if callable(answer):  # an answer that depends on the request's body
+            answer = answer(body)
         if bearer in self.revoked and not self.answers.get("keep_working"):
             answer = Refused(401, "Bad credentials")
         if (method, path) == ("DELETE", "/installation/token"):

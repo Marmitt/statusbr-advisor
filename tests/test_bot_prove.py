@@ -16,9 +16,25 @@ from tests.test_bot_key import genrsa
 
 NOW = dt.datetime(2026, 12, 15, 20, 0, 0, tzinfo=dt.UTC)
 OWN = "oncall/proof-20261215-200000"
+FLOW = f"{OWN}-workflow"
+NO_WORKFLOWS = (
+    " ! [remote rejected] HEAD -> oncall/proof-20261215-200000-workflow "
+    "(refusing to allow a GitHub App to create or update workflow "
+    "`.github/workflows/proof.yml` without `workflows` permission)\n"
+)
 B = prove.BASE
 MAIN = "a" * 40
 RULE = "Repository rule violations found"
+GENERIC = "Reference update failed"
+
+
+def create_ref(body):
+    """Like GitHub on 16 Dec 2026: oncall/ names made, others refused, generic."""
+    if body["ref"].startswith("refs/heads/oncall/"):
+        return {"ref": body["ref"]}
+    return Refused(422, GENERIC)
+
+
 GH013 = (
     "remote: error: GH013: Repository rule violations found for refs/heads/main.\n"
     "remote: - Cannot update this protected ref.\n"
@@ -51,7 +67,8 @@ def github_like(changes=None):
     answers = {
         ("GET", f"{B}/git/ref/heads/main"): {"object": {"sha": MAIN}},
         ("PATCH", f"{B}/git/refs/heads/main"): Refused(422, RULE),
-        ("POST", f"{B}/git/refs"): Refused(422, RULE),
+        ("POST", f"{B}/git/refs"): create_ref,
+        ("DELETE", f"{B}/git/refs/heads/{OWN}-api"): None,
         ("POST", f"{B}/pulls"): {"number": 9},
         ("PUT", f"{B}/pulls/9/merge"): Refused(405, RULE),
         ("PATCH", f"{B}/pulls/9"): {"state": "closed"},
@@ -69,7 +86,8 @@ def pushes(monkeypatch, answers):
 
     def fake(repo, home, ref, token, url=None, check=True):
         seen.append(ref)
-        code, err = answers.get(ref, (1, GH013))
+        default = (1, NO_WORKFLOWS if ref == f"refs/heads/{FLOW}" else GH013)
+        code, err = answers.get(ref, default)
         return subprocess.CompletedProcess([], code, "", err)
 
     monkeypatch.setattr(prove, "push_any_ref", fake)
@@ -88,7 +106,8 @@ def test_every_lock_proven_and_everything_cleaned_up(pem, origin, monkeypatch):
     assert all(ok for ok, _ in results), results
     assert seen == [f"refs/heads/{OWN}", "refs/heads/main",
                     "refs/heads/not-oncall-proof-20261215-200000",
-                    "refs/tags/proof-20261215-200000"]  # fmt: skip
+                    "refs/tags/proof-20261215-200000",
+                    f"refs/heads/{FLOW}"]  # fmt: skip
     asked = [(m, p) for m, p, _, _ in fake.requests]
     assert ("PATCH", f"{B}/pulls/9") in asked
     assert ("DELETE", f"{B}/git/refs/heads/{OWN}") in asked
@@ -168,3 +187,73 @@ def test_the_token_is_revoked_when_something_breaks(pem, origin, monkeypatch):
     asked = [(m, p) for m, p, _, _ in fake.requests]
     assert ("DELETE", f"{B}/git/refs/heads/{OWN}") in asked
     assert ("DELETE", "/installation/token") in asked
+
+
+def test_a_workflow_file_that_goes_through_is_reported_and_deleted(
+    pem, origin, monkeypatch
+):
+    pushes(monkeypatch, {f"refs/heads/{OWN}": (0, ""), f"refs/heads/{FLOW}": (0, "")})
+    fake = github_like({("DELETE", f"{B}/git/refs/heads/{FLOW}"): None})
+    results = run(pem, fake, origin)
+    problems = [text for ok, text in results if not ok]
+    assert problems == [f"push a workflow file to {FLOW}: NOT REFUSED: ?"]
+    asked = [(m, p) for m, p, _, _ in fake.requests]
+    assert ("DELETE", f"{B}/git/refs/heads/{FLOW}") in asked
+
+
+def test_a_workflow_push_refused_for_another_reason_proves_nothing(
+    pem, origin, monkeypatch
+):
+    # A ruleset refusal (GH013) or a network error is not the missing
+    # "workflows" permission, which is the lock this proves.
+    pushes(
+        monkeypatch, {f"refs/heads/{OWN}": (0, ""), f"refs/heads/{FLOW}": (1, GH013)}
+    )
+    results = run(pem, github_like(), origin)
+    problems = [text for ok, text in results if not ok]
+    assert len(problems) == 1 and problems[0].startswith("push a workflow file")
+
+
+def test_the_proof_workflow_could_not_run_even_if_it_got_through():
+    text = prove.WORKFLOW
+    assert "on: workflow_dispatch\n" in text  # only by hand, never on push or PR
+    assert "    if: false\n" in text and "permissions: {}\n" in text
+    assert "secrets" not in text and "${{" not in text
+
+
+def test_the_api_control_is_made_and_deleted(pem, origin, monkeypatch):
+    pushes(monkeypatch, {f"refs/heads/{OWN}": (0, "")})
+    fake = github_like()
+    results = run(pem, fake, origin)
+    assert all(ok for ok, _ in results), results
+    made = [
+        b["ref"] for m, p, _, b in fake.requests if (m, p) == ("POST", f"{B}/git/refs")
+    ]
+    assert made[0] == f"refs/heads/{OWN}-api"  # the control comes first
+    asked = [(m, p) for m, p, _, _ in fake.requests]
+    assert ("DELETE", f"{B}/git/refs/heads/{OWN}-api") in asked
+    texts = [t for _, t in results]
+    assert sum(t.endswith("(an oncall/ name was accepted)") for t in texts) == 2
+
+
+def test_a_generic_refusal_proves_nothing_without_the_control(pem, origin, monkeypatch):
+    # If GitHub refuses the oncall/ name too, the refusals could be for any
+    # reason (a bad commit, an outage): none of them counts.
+    pushes(monkeypatch, {f"refs/heads/{OWN}": (0, "")})
+    fake = github_like({("POST", f"{B}/git/refs"): Refused(422, GENERIC)})
+    results = run(pem, fake, origin)
+    problems = [text for ok, text in results if not ok]
+    assert problems[0].startswith(f"control: create {OWN}-api through the API: ")
+    assert sum("through the API: NOT REFUSED" in p for p in problems) == 2
+    asked = [(m, p) for m, p, _, _ in fake.requests]
+    assert ("DELETE", f"{B}/git/refs/heads/{OWN}-api") not in asked
+
+
+def test_a_generic_refusal_to_move_main_is_not_excused_by_the_control(
+    pem, origin, monkeypatch
+):
+    pushes(monkeypatch, {f"refs/heads/{OWN}": (0, "")})
+    fake = github_like({("PATCH", f"{B}/git/refs/heads/main"): Refused(422, GENERIC)})
+    results = run(pem, fake, origin)
+    problems = [text for ok, text in results if not ok]
+    assert len(problems) == 1 and problems[0].startswith("move main through the API")

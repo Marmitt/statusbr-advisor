@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
+from common.clean import visible
 from oncall import describe
 from oncall.gitread import REVISION, Git
 from oncall.kube import LOG_BYTES, NAME, NAMESPACES, Kube, Refused, Unavailable
@@ -587,7 +588,7 @@ class Collector:
     def bundle(self, alert: str, took: float) -> dict:
         found: Counter = Counter()
         for s in self.sections:  # redact whole texts before any cut
-            s.text, n = redact(s.text)
+            s.text, n = redact(visible(s.text))
             found += n
         remaining, kept = TOTAL, []
         for s in self.sections:
@@ -626,7 +627,7 @@ class Collector:
 def _redact_all(value):
     found: Counter = Counter()
     if isinstance(value, str):
-        text, n = redact(value)
+        text, n = redact(visible(value))
         return text, n
     if isinstance(value, list):
         out = []

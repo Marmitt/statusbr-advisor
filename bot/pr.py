@@ -8,13 +8,16 @@ quoted text cannot close its block and escape. The only Markdown outside
 the blocks is this module's own template, plus values checked against a
 fixed shape (an alert name, a hash, a date, a file path).
 
-The finished text is run through the collector's redactor once more and cut
-to a fixed size: it is the one thing that leaves the laptop (decision 8).
+Control and direction characters are made visible (common/clean.py), so
+GitHub shows a reviewer that they were there. The finished text is run
+through the collector's redactor once more and cut to a fixed size: it is
+the one thing that leaves the laptop (decision 8).
 """
 
 import re
 
 from bot.checker import Verdict
+from common.clean import visible
 from oncall.redact import redact
 
 ALERT = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,62}$")
@@ -24,7 +27,7 @@ MAX_FIELD = 1_000
 
 def fence(text: str, lang: str = "text") -> str:
     """A code block no backtick run inside it can close."""
-    text = str(text).replace("\r", "")[: MAX_FIELD * 20]
+    text = visible(text)[: MAX_FIELD * 20]
     longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
     ticks = "`" * max(3, longest + 1)
     return f"{ticks}{lang}\n{text}\n{ticks}"
@@ -94,7 +97,7 @@ def body(record: dict, bundle: dict, verdict: Verdict) -> tuple[str, int]:
         f"{record['advisor_sha256'][:12]}. Checked by the bot's fix checker; "
         f"builds checked offline: {built}.",
     ]
-    text, counts = redact("\n".join(out))
+    text, counts = redact(visible("\n".join(out)))
     if len(text) > MAX_BODY:
         text = text[:MAX_BODY] + "\n\n(cut: too long)"
     return text, sum(counts.values())

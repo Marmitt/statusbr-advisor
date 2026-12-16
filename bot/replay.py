@@ -73,7 +73,8 @@ def replay(eval_dir: Path, runs: Path, source: Path, out: Path) -> list[dict]:
             else:
                 row.update({"outcome": "refused by the advisor's checker"})
             rows.append(row)
-    out.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    out.parent.chmod(0o700)
     fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump(rows, f, indent=1)

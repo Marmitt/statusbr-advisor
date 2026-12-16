@@ -16,6 +16,7 @@ from pathlib import Path
 
 from bot import check, github, key, keychain, propose, prove, replay
 from bot.keychain import Run, _run
+from common.clean import visible
 
 
 def main(argv: list[str] | None = None, run: Run = _run) -> int:
@@ -59,13 +60,13 @@ def main(argv: list[str] | None = None, run: Run = _run) -> int:
         elif args.command == "prove":
             results = prove.prove(*github.credentials())
             for ok, text in results:
-                print(f"{'ok     ' if ok else 'PROBLEM'}  {text}")
+                print(f"{'ok     ' if ok else 'PROBLEM'}  {visible(text)}")
             print(f"Saved: {prove.save(results, ROOT / 'runs')}")
             return 0 if all(ok for ok, _ in results) else 1
         else:
             results = check.check(*github.credentials())
             for ok, text in results:
-                print(f"{'ok     ' if ok else 'PROBLEM'}  {text}")
+                print(f"{'ok     ' if ok else 'PROBLEM'}  {visible(text)}")
             return 0 if all(ok for ok, _ in results) else 1
     except (
         key.KeyFileError,
@@ -73,7 +74,7 @@ def main(argv: list[str] | None = None, run: Run = _run) -> int:
         github.GitHubError,
         propose.ProposeError,
     ) as e:
-        print(f"Refused: {e}", file=sys.stderr)
+        print(f"Refused: {visible(e)}", file=sys.stderr)
         return 1
     print(f"Fingerprint: {printed}")
     print('Compare it with the one under "Private keys" on the App\'s page.')
@@ -87,14 +88,14 @@ def _propose(record: Path, open_pr: bool) -> int:
     result = propose.propose(record, ROOT / "runs", open_pr=open_pr)
     print(f"Outcome: {result['outcome']} ({result['kind']})")
     for refusal in result["refusals"]:
-        print(f"  refused: {refusal}")
+        print(f"  refused: {visible(refusal)}")
     for warning in result["warnings"]:
-        print(f"  warning: {warning}")
+        print(f"  warning: {visible(warning)}")
     if result["outcome"] != "pull_request":
         return 0
-    print(f"Branch: {result['branch']}\nTitle: {result['title']}\n")
-    print(result["body"])
-    print("\n--- the commit ---\n" + result["diff"])
+    print(f"Branch: {result['branch']}\nTitle: {visible(result['title'])}\n")
+    print(result["body"])  # made visible and redacted in bot/pr.py
+    print("\n--- the commit ---\n" + visible(result["diff"]))
     if result["opened"]:
         print(f"Opened draft #{result['number']}: {result['url']}")
     else:

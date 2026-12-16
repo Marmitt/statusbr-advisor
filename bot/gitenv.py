@@ -13,24 +13,42 @@ command here gets a fresh environment, nothing inherited:
 - hooks off (core.hooksPath=/dev/null) and a fixed PATH;
 - kubectl with no kubeconfig and a proxy that goes nowhere, so building
   manifests can reach neither the cluster nor the internet.
+
+The git is Apple's, from the Command Line Tools (2.50.1 on 15 Dec 2026,
+updated with macOS), not the git 2.15 of 2017 that /usr/local/bin finds
+first: that one has known security holes, some reachable by cloning a
+repository (step 5 audit). A git older than MIN_GIT is refused.
 """
 
 import contextlib
+import functools
 import os
+import re
 import shutil
 import subprocess  # noqa: S404  (fixed commands, never a shell)
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
-SAFE_PATH = "/usr/local/bin:/usr/bin:/bin"
-GIT = shutil.which("git", path=SAFE_PATH) or "/usr/bin/git"
+SAFE_PATH = "/usr/bin:/bin:/usr/local/bin"  # the system's programs first
+GIT = "/usr/bin/git"
+MIN_GIT = (2, 45, 1)  # CVE-2024-32002 (clone runs code) and the May 2024 fixes
 KUBECTL = shutil.which("kubectl", path=SAFE_PATH) or "/usr/local/bin/kubectl"
 NOWHERE = "http://127.0.0.1:9"  # the discard port: nothing answers
 
 
 class GitError(Exception):
     pass
+
+
+@functools.cache
+def git_version(path: str = GIT) -> tuple[int, ...]:
+    done = subprocess.run(  # noqa: S603  (a fixed command)
+        [path, "--version"], capture_output=True, text=True, timeout=30,
+        env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"},
+    )  # fmt: skip
+    found = re.match(r"git version (\d+)\.(\d+)\.(\d+)", done.stdout)
+    return tuple(int(n) for n in found.groups()) if found else (0,)
 
 
 @contextlib.contextmanager
@@ -64,7 +82,11 @@ def git(
     check: bool = True,
     timeout: int = 120,
 ) -> subprocess.CompletedProcess:
-    argv = [GIT, "-c", "core.hooksPath=/dev/null"]
+    if git_version() < MIN_GIT:
+        want = ".".join(map(str, MIN_GIT))
+        raise GitError(f"{GIT} is older than git {want}: refused")
+    # No hooks from the repository, and no HTTP redirect to another server.
+    argv = [GIT, "-c", "core.hooksPath=/dev/null", "-c", "http.followRedirects=false"]
     if repo is not None:
         argv += ["-C", str(repo)]
     done = subprocess.run(  # noqa: S603  (a list, never a shell string)

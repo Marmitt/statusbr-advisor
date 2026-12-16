@@ -40,6 +40,13 @@ def outside_code(markdown: str) -> str:
     return "\n".join(out)
 
 
+BUNDLE = {
+    "alert": "PodRestartingOften", "collected_at": "2026-12-14T22:37:44Z",
+    "sections": [{"title": "Logs web", "source": "kubectl logs", "cut": False,
+                  "text": "10:00 GET /x``` @someone 404\n10:01 GET /healthz 200"}],
+}  # fmt: skip
+
+
 def shown(**fix):
     return {
         "what_is_broken": NASTY,
@@ -73,9 +80,7 @@ def setup(tmp_path):
         head = git(origin, ["rev-parse", "main"], home).stdout.strip()
     runs = tmp_path / "runs"
     (runs / "B1").mkdir(parents=True)
-    (runs / "B1" / "bundle.json").write_text(json.dumps({
-        "alert": "PodRestartingOften", "collected_at": "2026-12-14T22:37:44Z",
-    }))  # fmt: skip
+    (runs / "B1" / "bundle.json").write_text(json.dumps(BUNDLE))
     record = {
         "bundle": "B1", "valid": True, "model": "granite-4.2-3b-Q4_K_M.gguf",
         "model_sha256": "e" * 64, "advisor_sha256": "b" * 64,
@@ -163,6 +168,10 @@ def test_a_refused_answer_is_never_committed_or_sent(setup):
     [
         ({"valid": False}, "refused by the advisor"),
         ({"model": "x`y"}, "model name"),
+        ({"bundle": "../B1"}, "plain folder name"),
+        ({"bundle": "/B1"}, "plain folder name"),
+        ({"model_sha256": "e" * 63}, "model_sha256"),
+        ({"advisor_sha256": "B" * 64}, "advisor_sha256"),
     ],
 )
 def test_records_that_are_not_plain_are_refused(setup, change, why):
@@ -175,8 +184,9 @@ def test_records_that_are_not_plain_are_refused(setup, change, why):
 
 @pytest.mark.parametrize("alert", ["Pod/../x", "a b", "x`", "", "9lives"])
 def test_alert_names_that_are_not_plain_are_refused(setup, alert):
-    (setup["runs"] / "B1" / "bundle.json").write_text(json.dumps(
-        {"alert": alert, "collected_at": "2026-12-14T22:37:44Z"}))  # fmt: skip
+    (setup["runs"] / "B1" / "bundle.json").write_text(
+        json.dumps({**BUNDLE, "alert": alert})
+    )
     with pytest.raises(propose.ProposeError, match="alert name"):
         propose.propose(setup["record"], setup["runs"], urlopen=never,
                         clone_url=str(setup["origin"]))  # fmt: skip
@@ -306,3 +316,167 @@ def test_urlerror_is_still_a_github_error(monkeypatch):
 
     with pytest.raises(github.GitHubError, match="no network"):
         github.call("GET", "/app", TOKEN, urlopen=down)
+
+
+@pytest.mark.parametrize(
+    "edit, why",
+    [
+        # a quote edited into the file after the advisor checked it
+        (
+            lambda a: a["evidence"].append(
+                {"section": "Logs web", "quote": "DROP TABLE checks"}
+            ),
+            "not found in 'Logs web'",
+        ),  # fmt: skip
+        (lambda a: a.update(confidence="certain"), "confidence"),
+        (lambda a: a.update(extra="x"), "unexpected"),
+        (lambda a: a["fix"].update(kind="revert"), "needs commit"),
+        (lambda a: a.update(what_is_broken="y" * 601), "at most 600"),
+    ],
+)
+def test_an_answer_edited_after_the_advisor_checked_it_is_refused(setup, edit, why):
+    # "valid": true is only a word in a file: the bot checks the answer again.
+    record = json.loads(setup["record"].read_text())
+    edit(record["shown"])
+    setup["record"].write_text(json.dumps(record))
+    with pytest.raises(propose.ProposeError, match="fails the advisor's check") as e:
+        propose.propose(setup["record"], setup["runs"], urlopen=never,
+                        clone_url=str(setup["origin"]))  # fmt: skip
+    assert why in str(e.value)
+
+
+HIDDEN = "\x1b]0;owned\x07 \x1b[2J \u202edrowssap\u202c \U000e0069\U000e0067"
+
+
+def test_invisible_characters_reach_the_pull_request_only_as_escapes(setup):
+    from common.clean import hidden
+
+    record = json.loads(setup["record"].read_text())
+    record["shown"]["what_is_broken"] = "broken " + HIDDEN
+    record["shown"]["fix"]["why"] = HIDDEN
+    record["shown"]["would_prove_me_wrong"] = "x\r\ny\rz"
+    setup["record"].write_text(json.dumps(record))
+    result = propose.propose(setup["record"], setup["runs"], urlopen=never,
+                             clone_url=str(setup["origin"]))  # fmt: skip
+    assert result["outcome"] == "pull_request", result["refusals"]
+    for text in (result["body"], result["title"], result["diff"]):
+        assert not [c for c in text if hidden(c)]
+    assert "\\x1b]0;owned\\x07" in result["body"]
+    assert "\\u202edrowssap" in result["body"]
+    assert "\\U000e0069" in result["body"]
+    assert "x\ny\\x0dz" in result["body"]
+
+
+def test_what_the_bot_prints_holds_no_invisible_characters(monkeypatch, capsys):
+    from bot import __main__ as cli
+    from common.clean import hidden
+
+    def fake(record, runs, open_pr):
+        return {"outcome": "pull_request", "kind": "edit", "refusals": [HIDDEN],
+                "warnings": [HIDDEN], "branch": "oncall/20261215-000000-X",
+                "title": HIDDEN, "body": "made visible in pr.py", "diff": HIDDEN,
+                "opened": False}  # fmt: skip
+
+    monkeypatch.setattr(cli.propose, "propose", fake)
+    assert cli.main(["propose", "x.json"]) == 0
+
+    def refused(record, runs, open_pr):
+        raise propose.ProposeError(HIDDEN)
+
+    monkeypatch.setattr(cli.propose, "propose", refused)
+    assert cli.main(["propose", "x.json"]) == 1
+    out = capsys.readouterr()
+    assert not [c for c in out.out + out.err if hidden(c)]
+    assert out.out.count("\\x1b]0;owned") == 4 and "\\x1b]0;owned" in out.err
+
+
+def test_a_fence_shows_invisible_characters_by_name():
+    block = pr.fence("a\x1b[2Jb \u202e c\r\nd")
+    assert block == "```text\na\\x1b[2Jb \\u202e c\nd\n```"
+
+
+def test_the_last_pass_cleans_text_outside_the_code_blocks_too(setup):
+    # Outside the blocks only checked values are written; if one ever is not,
+    # the pass over the whole text still names what is hidden in it.
+    from common.clean import hidden
+
+    record = json.loads(setup["record"].read_text())
+    bundle = {**BUNDLE, "alert": "Pod\x1bX"}
+    change = {"commit": "a" * 40, "subject": "s", "date": "d\u202e", "diff": "",
+              "files": []}  # fmt: skip
+    verdict = checker.Verdict(kind="revert", next_check_note="hidden: \x1b]0;x\x07",
+                              change=change)  # fmt: skip
+    text, _ = pr.body(record, bundle, verdict)
+    assert not [c for c in text if hidden(c)]
+    assert "Pod\\x1bX" in text and "\\x1b]0;x\\x07" in text and "d\\u202e" in text
+
+
+def test_what_the_bot_check_prints_holds_no_invisible_characters(monkeypatch, capsys):
+    from bot import __main__ as cli
+    from common.clean import hidden
+
+    monkeypatch.setattr(cli.github, "credentials", lambda: (1, b"pem"))
+    monkeypatch.setattr(cli.check, "check", lambda *a: [(False, HIDDEN)])
+    monkeypatch.setattr(cli.prove, "prove", lambda *a: [(True, HIDDEN)])
+    monkeypatch.setattr(cli.prove, "save", lambda results, runs: "runs/x.json")
+    assert cli.main(["check"]) == 1
+    assert cli.main(["prove"]) == 0
+    out = capsys.readouterr().out
+    assert not [c for c in out if hidden(c)] and out.count("\\x1b]0;owned") == 2
+
+
+@pytest.mark.parametrize(
+    "prompt, answer",
+    [
+        ("Username for 'https://github.com': ", "x-access-token\n"),
+        ("Password for 'https://x-access-token@github.com': ", "ghs_fake\n"),
+        ("Password for 'https://x-access-token@evil.example': ", ""),
+        ("Password for 'https://x-access-token@github.com.evil.example': ", ""),
+        ("Username for 'https://evil.example': ", ""),
+        ("Password for 'http://x-access-token@github.com': ", ""),
+        ("Passphrase for key: ", ""),
+        ("", ""),
+    ],
+)
+def test_the_token_is_given_only_to_github_com(prompt, answer):
+    with sealed_home() as home:
+        token = github.Token(value="ghs_fake", expires_at="", permissions={},
+                             installation_id=1)  # fmt: skip
+        extra = propose.askpass_env(home, token)
+        done = subprocess.run([extra["GIT_ASKPASS"], prompt], capture_output=True,  # noqa: S603 (our script)
+                              text=True, env={"PATH": "/usr/bin:/bin", **extra},
+                              check=False)  # fmt: skip
+    assert done.stdout == answer
+    assert (done.returncode == 0) == bool(answer)
+
+
+def test_git_never_follows_a_redirect():
+    with sealed_home() as home:
+        got = git(None, ["config", "--get", "http.followRedirects"], home)
+    assert got.stdout.strip() == "false"
+
+
+@pytest.mark.parametrize(
+    "host, gets_token",
+    [
+        ("github.com", True),
+        ("evil.example", False),
+        ("github.com.evil.example", False),
+    ],  # fmt: skip
+)
+def test_real_git_asks_in_the_words_the_askpass_answers(host, gets_token):
+    # git credential fill asks GIT_ASKPASS exactly as a push would, offline.
+    with sealed_home() as home:
+        token = github.Token(value="ghs_fake", expires_at="", permissions={},
+                             installation_id=1)  # fmt: skip
+        done = subprocess.run(  # noqa: S603 (git, fixed arguments)
+            [gitenv.GIT, "credential", "fill"],
+            input=f"protocol=https\nhost={host}\n\n", capture_output=True,
+            text=True, env=gitenv.env(home, propose.askpass_env(home, token)),
+            check=False, timeout=20,
+        )  # fmt: skip
+    assert ("password=ghs_fake" in done.stdout) is gets_token
+    if gets_token:
+        assert "username=x-access-token" in done.stdout and done.returncode == 0
+    else:
+        assert done.returncode != 0 and "ghs_fake" not in done.stdout + done.stderr

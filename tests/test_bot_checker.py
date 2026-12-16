@@ -413,3 +413,18 @@ def test_building_manifests_reaches_neither_the_cluster_nor_the_internet(tmp_pat
         built = gitenv.kustomize(root, home)
     assert built.returncode != 0
     assert "127.0.0.1:9" in built.stderr or "connection refused" in built.stderr.lower()
+
+
+def test_the_bot_runs_a_git_with_the_known_holes_fixed():
+    # /usr/local/bin/git on this Mac is 2.15 (2017); the bot uses Apple's.
+    assert gitenv.GIT == "/usr/bin/git"
+    assert gitenv.git_version() >= gitenv.MIN_GIT >= (2, 45, 1)
+
+
+def test_an_old_git_is_refused_not_used(monkeypatch):
+    monkeypatch.setattr(gitenv, "git_version", lambda: (2, 15, 0))
+    with (
+        sealed_home() as home,
+        pytest.raises(gitenv.GitError, match="older than git 2.45.1"),
+    ):
+        git(None, ["--version"], home)

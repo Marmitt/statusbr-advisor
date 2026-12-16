@@ -10,6 +10,7 @@ import pytest
 
 from advisor import answer as ans
 from advisor import diagnose, prompt
+from scoring import sheet
 
 BUNDLE = {
     "alert": "PodCannotStart",
@@ -64,6 +65,12 @@ def test_the_request_gives_the_model_no_tools():
 def test_the_request_goes_only_to_the_local_server():
     with pytest.raises(diagnose.Refused, match="must be local"):
         diagnose.ask("http://203.0.113.9:8080", "k", "s", "u", {})
+
+
+def test_the_advisor_in_the_repo_is_the_frozen_one():
+    # Every scored answer says this hash (tag advisor-v1). A change to any
+    # advisor/*.py file breaks it: make that a new, named version instead.
+    assert diagnose.code_sha256() == sheet.FROZEN
 
 
 def test_the_advisor_never_imports_the_code_that_holds_credentials():
